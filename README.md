@@ -1,0 +1,43 @@
+
+# College Discovery Platform - MVP
+
+A production-grade full-stack web application for discovering, comparing, and selecting colleges. Built with React, Express.js, PostgreSQL, and TypeScript.
+
+## Quick Overview
+
+- Frontend: React 18 + React Router + Tailwind CSS + Radix UI
+- Backend: Express.js + Node.js + TypeScript
+- Database: PostgreSQL with 9 tables
+- Auth: JWT-based authentication
+- Deployment: Ready for Vercel and Railway or Render
+
+## Features Implemented
+
+- College discovery and search with filters and pagination
+- College detail pages with courses, placements, and reviews
+- Compare colleges side by side
+- Rank-based predictor
+- Q&A forum
+- User authentication and saved colleges
+
+## Getting Started
+
+```bash
+git clone <repo>
+cd college-discovery
+npm run install-all
+createdb college_discovery_platform
+npm run db:migrate
+npm run db:seed
+npm run dev:all
+```
+
+Frontend runs on http://localhost:5173 and backend on http://localhost:5000/api.
+
+## Documentation
+
+- [SETUP.md](SETUP.md)
+- [DEPLOYMENT.md](DEPLOYMENT.md)
+- [ARCHITECTURE.md](ARCHITECTURE.md)
+- [backend/README.md](backend/README.md)
+  

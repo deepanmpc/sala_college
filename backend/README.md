@@ -1,0 +1,287 @@
+# College Discovery Platform - Backend API
+
+A production-grade REST API for the College Discovery Platform built with Express.js, TypeScript, and PostgreSQL.
+
+## Features
+
+✅ **College Discovery** - Search, filter, and browse colleges
+✅ **Authentication** - User registration and login with JWT
+✅ **College Comparison** - Compare 2-3 colleges side-by-side
+✅ **Saved Colleges** - Save favorite colleges for later
+✅ **Rank Predictor** - AI-powered college predictions based on exam rank
+✅ **Q&A Forum** - Community discussion for college queries
+✅ **Reviews & Placements** - Real college data and placement statistics
+
+## Tech Stack
+
+- **Runtime**: Node.js
+- **Language**: TypeScript
+- **Framework**: Express.js
+- **Database**: PostgreSQL
+- **Authentication**: JWT (jsonwebtoken)
+- **Password Hashing**: bcryptjs
+- **CORS**: Enabled for frontend communication
+
+## Prerequisites
+
+- Node.js >= 16.x
+- PostgreSQL >= 12.x
+- npm or pnpm
+
+## Setup Instructions
+
+### 1. Install Dependencies
+
+```bash
+cd backend
+npm install
+```
+
+### 2. Configure Environment Variables
+
+Create a `.env` file in the backend directory:
+
+```env
+PORT=5000
+NODE_ENV=development
+
+# Database Configuration
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=college_discovery_platform
+DB_USER=postgres
+DB_PASSWORD=your_password
+
+# JWT Configuration
+JWT_SECRET=your_super_secret_jwt_key_here
+JWT_EXPIRE=7d
+
+# CORS Configuration
+CORS_ORIGIN=http://localhost:5173
+
+# Frontend URL
+FRONTEND_URL=http://localhost:5173
+```
+
+### 3. Setup Database
+
+Create the PostgreSQL database first in pgAdmin:
+
+```sql
+CREATE DATABASE college_discovery_platform;
+```
+
+Then run migrations:
+
+```bash
+npm run db:migrate
+```
+
+### 4. Seed Database with Sample Data
+
+```bash
+npm run db:seed
+```
+
+This will populate the database with 10 sample colleges and their data.
+
+### 5. Start Development Server
+
+```bash
+npm run dev
+```
+
+Server will start on `http://localhost:5000`
+
+## API Endpoints
+
+### Health Check
+- `GET /api/health` - API status
+
+### Colleges
+- `GET /api/colleges` - Get all colleges with pagination
+- `GET /api/colleges/:id` - Get single college details
+- `GET /api/colleges/search?query=...` - Search colleges
+- `GET /api/colleges/filters` - Get available filters
+
+### Authentication
+- `POST /api/auth/register` - Register new user
+- `POST /api/auth/login` - Login user
+- `GET /api/auth/profile` - Get user profile (requires auth)
+- `POST /api/auth/save-college` - Save college (requires auth)
+- `POST /api/auth/unsave-college` - Unsave college (requires auth)
+- `GET /api/auth/saved-colleges` - Get saved colleges (requires auth)
+
+### Compare
+- `GET /api/compare?ids=1,2,3` - Compare colleges
+- `POST /api/compare/save` - Save comparison (requires auth)
+- `GET /api/compare/saved` - Get saved comparisons (requires auth)
+
+### Q&A Forum
+- `GET /api/qa` - Get all questions with pagination
+- `GET /api/qa/:id` - Get question details
+- `GET /api/qa/search?query=...` - Search questions
+- `POST /api/qa` - Create new question
+- `POST /api/qa/answer` - Post answer to question
+- `POST /api/qa/upvote` - Upvote an answer
+
+### Predictor
+- `GET /api/predictor/exams` - Get available exams
+- `POST /api/predictor/predict` - Predict colleges by rank
+
+## Request/Response Examples
+
+### Register User
+```bash
+POST /api/auth/register
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "securepassword123",
+  "firstName": "John",
+  "lastName": "Doe"
+}
+```
+
+### Login
+```bash
+POST /api/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "securepassword123"
+}
+```
+
+### Get Colleges with Filters
+```bash
+GET /api/colleges?page=1&limit=6&state=Maharashtra&minFees=100000&maxFees=500000
+```
+
+### Save College
+```bash
+POST /api/auth/save-college
+Authorization: Bearer <JWT_TOKEN>
+Content-Type: application/json
+
+{
+  "collegeId": 1
+}
+```
+
+### Predict Colleges
+```bash
+POST /api/predictor/predict
+Content-Type: application/json
+
+{
+  "exam": "JEE",
+  "rank": 250
+}
+```
+
+## Database Schema
+
+### Tables
+- `users` - User accounts
+- `colleges` - College information
+- `college_courses` - Courses offered by colleges
+- `reviews` - Student reviews
+- `placements` - Placement statistics
+- `saved_colleges` - User's saved colleges
+- `comparisons` - User's saved comparisons
+- `questions` - Q&A forum questions
+- `answers` - Q&A forum answers
+
+## Authentication
+
+The API uses JWT (JSON Web Tokens) for authentication.
+
+1. **Register/Login** - Returns a JWT token
+2. **Store Token** - Save the token in client (localStorage/sessionStorage)
+3. **Use Token** - Include token in `Authorization` header:
+   ```
+   Authorization: Bearer <your_jwt_token>
+   ```
+
+## Error Handling
+
+All endpoints return consistent error responses:
+
+```json
+{
+  "message": "Error description",
+  "statusCode": 400
+}
+```
+
+## Deployment
+
+### Deploy to Railway
+
+1. Create Railway account at https://railway.app
+2. Connect your GitHub repository
+3. Set environment variables in Railway dashboard
+4. Database will be automatically provisioned
+
+### Deploy to Render
+
+1. Create Render account at https://render.com
+2. Connect your GitHub repository
+3. Add PostgreSQL database service
+4. Deploy with auto-deployment enabled
+
+## Development
+
+### Build TypeScript
+```bash
+npm run build
+```
+
+### Start Production Server
+```bash
+npm start
+```
+
+## Environment Variables Reference
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| PORT | 5000 | Server port |
+| NODE_ENV | development | Environment |
+| DB_HOST | localhost | Database host |
+| DB_PORT | 5432 | Database port |
+| DB_NAME | college_discovery_platform | Database name |
+| DB_USER | postgres | Database user |
+| DB_PASSWORD | postgres | Database password |
+| JWT_SECRET | secret | JWT signing secret |
+| JWT_EXPIRE | 7d | JWT expiration time |
+| CORS_ORIGIN | http://localhost:5173 | CORS allowed origin |
+
+## Troubleshooting
+
+### Database Connection Failed
+- Check PostgreSQL is running
+- Verify DB credentials in .env
+- Ensure database exists: `createdb college_discovery_platform`
+
+### Port Already in Use
+```bash
+lsof -i :5000  # Check what's using port 5000
+kill -9 <PID>  # Kill the process
+```
+
+### JWT Token Issues
+- Ensure JWT_SECRET is set in .env
+- Check token is included in Authorization header
+- Verify token hasn't expired
+
+## License
+
+MIT License - feel free to use this project for personal or commercial purposes.
+
+## Support
+
+For issues, bugs, or feature requests, please create an issue on the GitHub repository.

@@ -34,13 +34,13 @@ jobs:
         cache: 'npm'
 
     - name: Install dependencies
-      run: npm install
+      run: npm ci
 
     - name: Build frontend
       run: npm run build
 
     - name: Install backend dependencies
-      run: cd backend && npm install
+      run: cd backend && npm ci
 
     - name: Build backend
       run: cd backend && npm run build
@@ -48,6 +48,8 @@ jobs:
     - name: Run migrations
       env:
         DB_HOST: localhost
+        DB_PORT: 5432
+        DB_NAME: college_discovery_platform
         DB_USER: postgres
         DB_PASSWORD: postgres
       run: cd backend && npm run db:migrate
@@ -65,6 +67,7 @@ jobs:
         RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
       run: |
         npm i -g @railway/cli
+        cd backend
         railway up --service college-discovery-api
 
   deploy-frontend:
@@ -80,4 +83,4 @@ jobs:
         VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       run: |
         npm i -g vercel
-        vercel --prod --token $VERCEL_TOKEN
+        vercel deploy --prod --yes --token $VERCEL_TOKEN

@@ -1,8 +1,19 @@
 import { Response } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import jwt, { type SignOptions } from 'jsonwebtoken';
 import pool from '../db/config.js';
 import { AuthRequest } from '../types/index.js';
+
+type UserRow = {
+  id: number;
+  email: string;
+  password: string;
+  first_name: string;
+  last_name: string;
+};
+
+const getJwtExpiresIn = (): SignOptions['expiresIn'] =>
+  (process.env.JWT_EXPIRE || '7d') as SignOptions['expiresIn'];
 
 export const register = async (req: AuthRequest, res: Response) => {
   try {
@@ -36,7 +47,7 @@ export const register = async (req: AuthRequest, res: Response) => {
     const token = jwt.sign(
       { id: user.id, email: user.email },
       process.env.JWT_SECRET || 'secret',
-      { expiresIn: process.env.JWT_EXPIRE || '7d' }
+      { expiresIn: getJwtExpiresIn() }
     );
 
     res.status(201).json({
@@ -82,7 +93,7 @@ export const login = async (req: AuthRequest, res: Response) => {
     const token = jwt.sign(
       { id: user.id, email: user.email },
       process.env.JWT_SECRET || 'secret',
-      { expiresIn: process.env.JWT_EXPIRE || '7d' }
+      { expiresIn: getJwtExpiresIn() }
     );
 
     res.json({
@@ -211,7 +222,7 @@ export const getSavedColleges = async (req: AuthRequest, res: Response) => {
     );
 
     const colleges = await Promise.all(
-      result.rows.map(async (college) => {
+      result.rows.map(async (college: { id: number }) => {
         const coursesResult = await pool.query(
           'SELECT course_name FROM college_courses WHERE college_id = $1',
           [college.id]

@@ -13,7 +13,7 @@ export const pool = new Pool({
   password: process.env.DB_PASSWORD || 'postgres',
 });
 
-pool.on('error', (err) => {
+pool.on('error', (err: Error) => {
   console.error('Unexpected pool error:', err);
 });
 

@@ -2,6 +2,16 @@ import { Response } from 'express';
 import pool from '../db/config.js';
 import { AuthRequest } from '../types/index.js';
 
+type QuestionRow = {
+  id: number;
+  author_id: number | null;
+  author: string;
+  title: string;
+  content: string;
+  date: string;
+  tags: string[] | null;
+};
+
 export const getQuestions = async (req: AuthRequest, res: Response) => {
   try {
     const { page = '1', limit = '10' } = req.query;
@@ -21,7 +31,7 @@ export const getQuestions = async (req: AuthRequest, res: Response) => {
     );
 
     const questions = await Promise.all(
-      result.rows.map(async (question) => {
+      result.rows.map(async (question: QuestionRow) => {
         const answersResult = await pool.query(
           'SELECT id, author, content, date, upvotes FROM answers WHERE question_id = $1 ORDER BY upvotes DESC',
           [question.id]
@@ -181,7 +191,7 @@ export const searchQuestions = async (req: AuthRequest, res: Response) => {
     );
 
     const questions = await Promise.all(
-      result.rows.map(async (question) => {
+      result.rows.map(async (question: QuestionRow) => {
         const answersResult = await pool.query(
           'SELECT COUNT(*) as count FROM answers WHERE question_id = $1',
           [question.id]

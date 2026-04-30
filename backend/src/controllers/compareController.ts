@@ -2,6 +2,12 @@ import { Response } from 'express';
 import pool from '../db/config.js';
 import { AuthRequest } from '../types/index.js';
 
+type ComparisonRow = {
+  id: number;
+  college_ids: number[];
+  created_at: string;
+};
+
 export const saveComparison = async (req: AuthRequest, res: Response) => {
   try {
     if (!req.user) {
@@ -46,7 +52,7 @@ export const getComparisons = async (req: AuthRequest, res: Response) => {
     ]);
 
     const comparisons = await Promise.all(
-      result.rows.map(async (row) => {
+      result.rows.map(async (row: ComparisonRow) => {
         const colleges = await Promise.all(
           row.college_ids.map(async (collegeId: number) => {
             const collegeResult = await pool.query('SELECT * FROM colleges WHERE id = $1', [collegeId]);

@@ -3,12 +3,14 @@ import pool from '../db/config.js';
 import { AuthRequest, College } from '../types/index.js';
 import { collegesData } from '../db/seed.js';
 
-type FallbackCollege = College & { id: number };
+type SeedCollege = (typeof collegesData)[number];
+
+type FallbackCollege = SeedCollege & { id: number };
 
 const fallbackColleges: FallbackCollege[] = collegesData.map((college, index) => ({
   id: index + 1,
   ...college,
-})) as FallbackCollege[];
+}));
 
 const matchesSearch = (college: FallbackCollege, search: string) => {
   const needle = search.toLowerCase();

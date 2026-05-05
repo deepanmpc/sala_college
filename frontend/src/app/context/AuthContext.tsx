@@ -25,6 +25,23 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const safeParseUser = (value: string | null): User | null => {
+  if (!value) {
+    return null;
+  }
+
+  const trimmedValue = value.trimStart();
+  if (trimmedValue.startsWith('<!DOCTYPE') || trimmedValue.startsWith('<html') || trimmedValue.startsWith('<')) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(value) as User;
+  } catch {
+    return null;
+  }
+};
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [savedColleges, setSavedColleges] = useState<string[]>([]);
@@ -52,10 +69,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userData = localStorage.getItem('user');
     
     if (token && userData) {
-      try {
-        setUser(JSON.parse(userData));
+      const parsedUser = safeParseUser(userData);
+
+      if (parsedUser) {
+        setUser(parsedUser);
         void loadSavedData();
-      } catch (err) {
+      } else {
         console.error('Failed to parse user data');
         localStorage.removeItem('token');
         localStorage.removeItem('user');

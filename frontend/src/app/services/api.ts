@@ -1,3 +1,5 @@
+const IS_GITHUB_PAGES = import.meta.env.VITE_GITHUB_PAGES === 'true';
+
 const API_BASE_URL = (() => {
   const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 
@@ -7,6 +9,10 @@ const API_BASE_URL = (() => {
 
   if (import.meta.env.DEV) {
     return 'http://localhost:5000/api';
+  }
+
+  if (IS_GITHUB_PAGES) {
+    return '';
   }
 
   return `${window.location.origin}/api`;
@@ -152,8 +158,45 @@ const normalizeSavedComparison = (comparison: any): SavedComparison => ({
   createdAt: comparison.createdAt ?? comparison.created_at ?? '',
 });
 
+const parseJsonSafely = (rawBody: string, responseUrl: string) => {
+  const trimmedBody = rawBody.trimStart();
+
+  if (trimmedBody.startsWith('<!DOCTYPE') || trimmedBody.startsWith('<html') || trimmedBody.startsWith('<')) {
+    throw new Error(
+      `Expected JSON from ${responseUrl || 'the API'}, but received HTML instead. ` +
+        'Check that VITE_API_BASE_URL points to the backend, not the frontend app.'
+    );
+  }
+
+  try {
+    return rawBody ? JSON.parse(rawBody) : {};
+  } catch {
+    throw new Error(
+      `Invalid JSON from ${responseUrl || 'the API'}. Check that VITE_API_BASE_URL points to the backend.`
+    );
+  }
+};
+
+const readJsonResponse = async (response: Response) => {
+  const contentType = response.headers.get('content-type') ?? '';
+  const rawBody = await response.text();
+
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      `Expected JSON from ${response.url || 'the API'}, but received ${contentType || 'an unknown content type'}. ` +
+        'Set VITE_API_BASE_URL to your deployed backend URL when using GitHub Pages.'
+    );
+  }
+
+  return parseJsonSafely(rawBody, response.url || 'the API');
+};
+
 const makeRequest = async (endpoint: string, options: RequestOptions = {}) => {
   const { method = 'GET', headers = {}, body } = options;
+
+  if (!API_BASE_URL) {
+    throw new Error('VITE_API_BASE_URL is not configured. Set it to your deployed backend URL for GitHub Pages.');
+  }
 
   const token = localStorage.getItem('token');
   const defaultHeaders: Record<string, string> = {
@@ -178,11 +221,11 @@ const makeRequest = async (endpoint: string, options: RequestOptions = {}) => {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
 
     if (!response.ok) {
-      const error = await response.json();
+      const error = await readJsonResponse(response);
       throw new Error(error.message || `API Error: ${response.status}`);
     }
 
-    return await response.json();
+    return await readJsonResponse(response);
   } catch (error) {
     console.error(`API Error (${method} ${endpoint}):`, error);
     throw error;

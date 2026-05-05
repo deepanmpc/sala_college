@@ -63,6 +63,8 @@ CORS_ORIGIN=http://localhost:5173
 FRONTEND_URL=http://localhost:5173
 ```
 
+For production deploys, set the same variables in your host dashboard and make sure `CORS_ORIGIN` and `FRONTEND_URL` match the deployed frontend URL exactly.
+
 ### 3. Setup Database
 
 Create the PostgreSQL database first in pgAdmin:
@@ -232,6 +234,26 @@ All endpoints return consistent error responses:
 2. Connect your GitHub repository
 3. Add PostgreSQL database service
 4. Deploy with auto-deployment enabled
+
+### Deploy with Docker Hub
+
+1. Build the backend image from `backend/Dockerfile`
+2. Push it to your Docker Hub repository
+3. Run it with a database container using `docker compose up`
+
+Required variables for container deployment:
+
+- `PORT`
+- `NODE_ENV=production`
+- `DB_HOST`
+- `DB_PORT`
+- `DB_NAME`
+- `DB_USER`
+- `DB_PASSWORD`
+- `JWT_SECRET`
+- `JWT_EXPIRE`
+- `CORS_ORIGIN`
+- `FRONTEND_URL`
 
 ## Development
 

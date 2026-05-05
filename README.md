@@ -9,7 +9,7 @@ A production-grade full-stack web application for discovering, comparing, and se
 - Backend: Express.js + Node.js + TypeScript
 - Database: PostgreSQL with 9 tables
 - Auth: JWT-based authentication
-- Deployment: Ready for Vercel and Railway or Render
+- Deployment: GitHub Pages for frontend and Docker for the full stack
 
 ## Features Implemented
 
@@ -25,11 +25,27 @@ A production-grade full-stack web application for discovering, comparing, and se
 ```bash
 git clone <repo>
 cd college-discovery
-npm run install-all
+cd frontend
+npm install
+cd ../backend
+npm install
 createdb college_discovery_platform
 npm run db:migrate
 npm run db:seed
+cd ../frontend
 npm run dev:all
+```
+
+Or run them separately:
+
+```bash
+cd frontend
+npm run dev
+
+cd ../backend
+npm run dev
+npm run db:migrate
+npm run db:seed
 ```
 
 Frontend runs on http://localhost:5173 and backend on http://localhost:5000/api.

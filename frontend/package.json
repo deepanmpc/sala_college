@@ -1,5 +1,5 @@
 {
-  "name": "college-discovery-platform",
+  "name": "college-discovery-frontend",
   "private": true,
   "version": "1.0.0",
   "description": "A production-grade college discovery and decision platform",
@@ -7,13 +7,13 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "install-all": "npm install && cd backend && npm install && cd ..",
-    "dev:all": "concurrently \"npm run dev\" \"cd backend && npm run dev\"",
-    "dev:backend": "cd backend && npm run dev",
-    "build:backend": "cd backend && npm run build",
-    "start": "cd backend && npm start",
-    "db:migrate": "cd backend && npm run db:migrate",
-    "db:seed": "cd backend && npm run db:seed"
+    "install-all": "npm install && cd ../backend && npm install && cd ../frontend",
+    "dev:all": "concurrently \"npm run dev\" \"cd ../backend && npm run dev\"",
+    "dev:backend": "cd ../backend && npm run dev",
+    "build:backend": "cd ../backend && npm run build",
+    "start": "cd ../backend && npm start",
+    "db:migrate": "cd ../backend && npm run db:migrate",
+    "db:seed": "cd ../backend && npm run db:seed"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",

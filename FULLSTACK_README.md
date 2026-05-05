@@ -59,8 +59,8 @@ A production-grade full-stack application for discovering and comparing colleges
 - **bcryptjs** - Password hashing
 
 ### Deployment
-- **Frontend**: Vercel (or Netlify)
-- **Backend**: Railway, Render, or Heroku
+- **Frontend**: GitHub Pages
+- **Backend**: Docker or a Node.js host such as Railway or Render
 - **Database**: PostgreSQL (managed service)
 
 ## 📋 Project Structure
@@ -251,24 +251,23 @@ POST   /api/predictor/predict           # Predict colleges
 
 ### Deploy Frontend
 
-**Option 1: Vercel**
+**Option 1: GitHub Pages**
 1. Push code to GitHub
-2. Import project in Vercel
-3. Set `VITE_API_BASE_URL` to deployed backend URL
-4. Deploy
+2. Enable GitHub Pages in repository settings
+3. Use the `deploy-pages.yml` workflow
+4. Set `VITE_API_BASE_URL` as a repository secret
 
-**Option 2: Netlify**
-1. Push code to GitHub
-2. Import project in Netlify
-3. Set build command: `npm run build`
-4. Set publish directory: `dist`
-5. Deploy
+**Option 2: Docker**
+1. Build the frontend image with `Dockerfile.frontend`
+2. Push the image to Docker Hub
+3. Run it locally with `docker compose up`
 
 ## 📝 Environment Variables
 
 ### Frontend (.env)
 ```
 VITE_API_BASE_URL=https://api.example.com/api
+VITE_GITHUB_PAGES=true
 ```
 
 ### Backend (.env)
@@ -285,6 +284,8 @@ JWT_EXPIRE=7d
 CORS_ORIGIN=https://app.example.com
 FRONTEND_URL=https://app.example.com
 ```
+
+For GitHub Actions + Docker Hub, add `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` as repository secrets.
 
 ## 🧪 Testing API Endpoints
 

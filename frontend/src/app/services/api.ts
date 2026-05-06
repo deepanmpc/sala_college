@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 const API_BASE_URL = (() => {
   const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 

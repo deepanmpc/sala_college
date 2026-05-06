@@ -153,7 +153,7 @@ npm run db:seed
 cd backend
 npm run dev
 ```
-Backend will run on `http://localhost:5000`
+Backend will run on `http://localhost:5000` locally, or on your deployed Render URL in production
 
 **Terminal 2 - Frontend:**
 ```bash
@@ -295,7 +295,7 @@ For Vercel, set `VITE_API_BASE_URL` in the project environment variables.
 
 ### Register User
 ```bash
-curl -X POST http://localhost:5000/api/auth/register \
+curl -X POST https://collegehub-6ed8.onrender.com/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "email": "user@example.com",
@@ -307,7 +307,7 @@ curl -X POST http://localhost:5000/api/auth/register \
 
 ### Login
 ```bash
-curl -X POST http://localhost:5000/api/auth/login \
+curl -X POST https://collegehub-6ed8.onrender.com/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "user@example.com",
@@ -317,12 +317,12 @@ curl -X POST http://localhost:5000/api/auth/login \
 
 ### Get Colleges
 ```bash
-curl http://localhost:5000/api/colleges?page=1&limit=6
+curl https://collegehub-6ed8.onrender.com/api/colleges?page=1&limit=6
 ```
 
 ### Predict Colleges
 ```bash
-curl -X POST http://localhost:5000/api/predictor/predict \
+curl -X POST https://collegehub-6ed8.onrender.com/api/predictor/predict \
   -H "Content-Type: application/json" \
   -d '{
     "exam": "JEE",

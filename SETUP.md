@@ -102,7 +102,7 @@ npm run dev:backend
 ### Step 7: Access Application
 
 - Frontend: http://localhost:5173
-- Backend API: http://localhost:5000/api
+- Backend API: https://collegehub-6ed8.onrender.com/api (production) or http://localhost:5000/api (local)
 - Database: localhost:5432
 
 ---
@@ -192,7 +192,7 @@ Create `.env`:
 
 ```bash
 cat > .env << EOF
-VITE_API_BASE_URL=http://localhost:5000/api
+VITE_API_BASE_URL=https://collegehub-6ed8.onrender.com/api
 EOF
 ```
 
@@ -323,21 +323,21 @@ npm run preview
 ### Health Check
 
 ```bash
-curl http://localhost:5000/api/health
+curl https://collegehub-6ed8.onrender.com/api/health
 # Response: {"status":"OK","message":"College Discovery Platform API is running"}
 ```
 
 ### Get Colleges
 
 ```bash
-curl http://localhost:5000/api/colleges
+curl https://collegehub-6ed8.onrender.com/api/colleges
 # Returns paginated list of colleges
 ```
 
 ### Register User
 
 ```bash
-curl -X POST http://localhost:5000/api/auth/register \
+curl -X POST https://collegehub-6ed8.onrender.com/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "email": "test@example.com",
@@ -350,7 +350,7 @@ curl -X POST http://localhost:5000/api/auth/register \
 ### Login
 
 ```bash
-curl -X POST http://localhost:5000/api/auth/login \
+curl -X POST https://collegehub-6ed8.onrender.com/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "test@example.com",
@@ -491,7 +491,7 @@ After setup is complete:
 After setup, verify everything works:
 
 - [ ] Frontend loads at http://localhost:5173
-- [ ] Backend API responds at http://localhost:5000/api/health
+- [ ] Backend API responds at https://collegehub-6ed8.onrender.com/api/health
 - [ ] Can browse colleges
 - [ ] Can register a new account
 - [ ] Can login

@@ -48,7 +48,7 @@ npm run db:migrate
 npm run db:seed
 ```
 
-Frontend runs on http://localhost:5173 and backend on http://localhost:5000/api.
+Frontend runs on Vercel and backend on https://collegehub-6ed8.onrender.com/api (deployed).
 
 ## Documentation
 

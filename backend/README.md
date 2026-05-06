@@ -84,7 +84,7 @@ This will populate the database with 10 sample colleges and their data.
 npm run dev
 ```
 
-Server will start on `http://localhost:5000`
+Server will start on `http://localhost:5000` (local) or deploy to Render/similar service
 
 ## API Endpoints
 

@@ -8,10 +8,10 @@
     "dev": "vite",
     "build": "vite build",
     "install-all": "npm install && cd ../backend && npm install && cd ../frontend",
-    "dev:all": "concurrently \"npm run dev\" \"cd ../backend && npm run dev\"",
-    "dev:backend": "cd ../backend && npm run dev",
+    "dev:all": "concurrently \"npm run dev\" \"cd ../backend && node server.js\"",
+    "dev:backend": "cd ../backend && node server.js",
     "build:backend": "cd ../backend && npm run build",
-    "start": "cd ../backend && npm start",
+    "start": "cd ../backend && node server.js",
     "db:migrate": "cd ../backend && npm run db:migrate",
     "db:seed": "cd ../backend && npm run db:seed"
   },

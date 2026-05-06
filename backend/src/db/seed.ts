@@ -1,4 +1,4 @@
-import pool from './config.js';
+import { connectDatabase, getCollections, resetCollections } from './config.js';
 
 export const collegesData = [
   {
@@ -213,99 +213,82 @@ export const collegesData = [
   },
 ];
 
-async function seedData() {
-  const client = await pool.connect();
-  try {
-    // Clear existing data
-    await client.query('TRUNCATE college_courses, placements, reviews, saved_colleges, comparisons, answers, questions, colleges, users CASCADE');
+export async function seedData() {
+  await connectDatabase();
+  const { colleges, counters } = getCollections();
 
-    // Insert colleges
-    for (const college of collegesData) {
-      const { courses, ...collegeData } = college;
-      
-      const result = await client.query(
-        `INSERT INTO colleges (
-          name, location, city, state, fees, rating, type, established, image,
-          placement_rate, average_package, highest_package, total_students,
-          faculty_count, campus_size, min_rank, max_rank, description
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-        RETURNING id`,
-        [
-          collegeData.name,
-          collegeData.location,
-          collegeData.city,
-          collegeData.state,
-          collegeData.fees,
-          collegeData.rating,
-          collegeData.type,
-          collegeData.established,
-          collegeData.image,
-          collegeData.placementRate,
-          collegeData.averagePackage,
-          collegeData.highestPackage,
-          collegeData.totalStudents,
-          collegeData.facultyCount,
-          collegeData.campusSize,
-          collegeData.minRank,
-          collegeData.maxRank,
-          collegeData.description,
-        ]
-      );
+  await resetCollections();
 
-      const collegeId = result.rows[0].id;
+  const now = new Date().toISOString();
+  const seededColleges = collegesData.map((college, index) => ({
+    id: index + 1,
+    name: college.name,
+    location: college.location,
+    city: college.city,
+    state: college.state,
+    fees: college.fees,
+    rating: college.rating,
+    type: college.type,
+    established: college.established,
+    image: college.image,
+    placement_rate: college.placementRate,
+    average_package: college.averagePackage,
+    highest_package: college.highestPackage,
+    total_students: college.totalStudents,
+    faculty_count: college.facultyCount,
+    campus_size: college.campusSize,
+    min_rank: college.minRank,
+    max_rank: college.maxRank,
+    description: college.description,
+    courses: college.courses,
+    reviews: [
+      {
+        id: 1,
+        author: 'Rahul Sharma',
+        rating: 5,
+        comment: 'Excellent infrastructure and world-class faculty. Best decision of my life!',
+        course: 'B.Tech CSE',
+        date: now,
+      },
+      {
+        id: 2,
+        author: 'Priya Patel',
+        rating: 4,
+        comment: 'Great placement opportunities. Campus life is amazing.',
+        course: college.courses[0],
+        date: now,
+      },
+    ],
+    placements: [
+      { id: 1, year: 2025, company: 'Google', package: 15000000, students_placed: 25 },
+      { id: 2, year: 2025, company: 'Microsoft', package: 12000000, students_placed: 30 },
+      { id: 3, year: 2024, company: 'Amazon', package: 11000000, students_placed: 28 },
+    ],
+    created_at: now,
+    updated_at: now,
+  }));
 
-      // Insert courses
-      for (const course of courses) {
-        await client.query(
-          'INSERT INTO college_courses (college_id, course_name) VALUES ($1, $2)',
-          [collegeId, course]
-        );
-      }
+  await colleges.insertMany(seededColleges);
 
-      // Insert sample reviews
-      const reviewsData = [
-        {
-          author: "Rahul Sharma",
-          rating: 5,
-          comment: "Excellent infrastructure and world-class faculty. Best decision of my life!",
-          course: "B.Tech CSE",
-        },
-        {
-          author: "Priya Patel",
-          rating: 4,
-          comment: "Great placement opportunities. Campus life is amazing.",
-          course: courses[0],
-        },
-      ];
+  await counters.insertMany([
+    { _id: 'users', sequence_value: 0 },
+    { _id: 'colleges', sequence_value: seededColleges.length },
+    { _id: 'comparisons', sequence_value: 0 },
+    { _id: 'questions', sequence_value: 0 },
+    { _id: 'answers', sequence_value: 0 },
+  ]);
 
-      for (const review of reviewsData) {
-        await client.query(
-          'INSERT INTO reviews (college_id, author, rating, comment, course) VALUES ($1, $2, $3, $4, $5)',
-          [collegeId, review.author, review.rating, review.comment, review.course]
-        );
-      }
+  console.log('✅ MongoDB seeding completed successfully');
+}
 
-      // Insert sample placements
-      const placements = [
-        { year: 2025, company: "Google", package: 15000000, studentsPlaced: 25 },
-        { year: 2025, company: "Microsoft", package: 12000000, studentsPlaced: 30 },
-        { year: 2024, company: "Amazon", package: 11000000, studentsPlaced: 28 },
-      ];
+export async function seedDataIfEmpty() {
+  await connectDatabase();
+  const { colleges } = getCollections();
 
-      for (const placement of placements) {
-        await client.query(
-          'INSERT INTO placements (college_id, year, company, package, students_placed) VALUES ($1, $2, $3, $4, $5)',
-          [collegeId, placement.year, placement.company, placement.package, placement.studentsPlaced]
-        );
-      }
-    }
+  const count = await colleges.countDocuments();
 
-    console.log('✅ Database seeding completed successfully');
-  } catch (error) {
-    console.error('❌ Seeding error:', error);
-    throw error;
-  } finally {
-    client.release();
+  if (count === 0) {
+    await seedData();
   }
 }
 

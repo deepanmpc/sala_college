@@ -107,28 +107,6 @@ npm run dev:backend
 
 ---
 
-## 🐳 Setup with Docker (Alternative)
-
-If you have Docker installed, use Docker Compose for instant setup:
-
-```bash
-docker-compose up
-```
-
-This automatically:
-- ✅ Creates PostgreSQL container
-- ✅ Installs dependencies
-- ✅ Runs migrations
-- ✅ Starts backend server
-- ✅ Seeds sample data
-
-Stop containers:
-```bash
-docker-compose down
-```
-
----
-
 ## 📋 Detailed Setup Steps
 
 ### Step 1: Clone Repository
@@ -539,7 +517,7 @@ After setup, verify everything works:
 
 1. **Check logs** - Look for error messages in terminal
 2. **Verify prerequisites** - Run version checks above
-3. **Try Docker** - Simplifies setup significantly
+3. **Check env vars** - Make sure frontend and backend URLs point to the right services
 4. **Search issues** - Check GitHub Issues for solutions
 5. **Ask for help** - Create a GitHub discussion
 

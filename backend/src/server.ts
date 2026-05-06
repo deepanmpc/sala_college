@@ -1,7 +1,8 @@
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import pool from './db/config.js';
+import { connectDatabase } from './db/config.js';
+import { seedDataIfEmpty } from './db/seed.js';
 
 // Import routes
 import collegesRouter from './routes/colleges.js';
@@ -17,9 +18,16 @@ const PORT = process.env.PORT || 5000;
 
 // Middleware
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  origin: ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://[::1]:5173'],
   credentials: true,
 }));
+
+// Simple request logging for local development
+app.use((req: Request, res: Response, next) => {
+  const now = new Date().toISOString();
+  console.log(`[${now}] ${req.method} ${req.originalUrl} - Origin: ${req.headers.origin || 'N/A'}`);
+  next();
+});
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -41,16 +49,17 @@ app.use((req: Request, res: Response) => {
   res.status(404).json({ message: 'Route not found' });
 });
 
-// Start server
-app.listen(PORT, async () => {
+const startServer = async () => {
   try {
-    // Test database connection
-    const result = await pool.query('SELECT NOW()');
-    console.log('✅ Database connected:', result.rows[0]);
+    await connectDatabase();
+    await seedDataIfEmpty();
+    console.log('✅ MongoDB connected');
   } catch (error) {
     console.error('❌ Database connection failed:', error);
+    process.exit(1);
   }
 
+  app.listen(PORT, () => {
   console.log(`✅ Server is running on port ${PORT}`);
   console.log(`📚 API Documentation:`);
   console.log(`   - GET    /api/colleges`);
@@ -72,6 +81,9 @@ app.listen(PORT, async () => {
   console.log(`   - POST   /api/qa/answer`);
   console.log(`   - GET    /api/predictor/exams`);
   console.log(`   - POST   /api/predictor/predict`);
-});
+  });
+};
+
+startServer();
 
 export default app;

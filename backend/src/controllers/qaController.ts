@@ -1,56 +1,40 @@
 import { Response } from 'express';
-import pool from '../db/config.js';
+import { connectDatabase, getCollections, nextSequence, MongoQuestion } from '../db/config.js';
 import { AuthRequest } from '../types/index.js';
 
-type QuestionRow = {
-  id: number;
-  author_id: number | null;
-  author: string;
-  title: string;
-  content: string;
-  date: string;
-  tags: string[] | null;
-};
+const sortAnswers = (question: MongoQuestion) => [...(question.answers || [])].sort((left, right) => right.upvotes - left.upvotes);
+
+const formatQuestion = (question: MongoQuestion) => ({
+  ...question,
+  answers: sortAnswers(question),
+  answersCount: (question.answers || []).length,
+});
 
 export const getQuestions = async (req: AuthRequest, res: Response) => {
   try {
     const { page = '1', limit = '10' } = req.query;
 
-    const offset = (parseInt(page as string) - 1) * parseInt(limit as string);
+    await connectDatabase();
+    const { questions } = getCollections();
 
-    // Get total count
-    const countResult = await pool.query('SELECT COUNT(*) as count FROM questions');
-    const total = parseInt(countResult.rows[0].count);
+    const pageNumber = Number.parseInt(page as string, 10);
+    const pageSize = Number.parseInt(limit as string, 10);
+    const offset = (pageNumber - 1) * pageSize;
 
-    // Get questions with answers
-    const result = await pool.query(
-      `SELECT id, author_id, author, title, content, date, tags FROM questions
-       ORDER BY date DESC
-       LIMIT $1 OFFSET $2`,
-      [parseInt(limit as string), offset]
-    );
-
-    const questions = await Promise.all(
-      result.rows.map(async (question: QuestionRow) => {
-        const answersResult = await pool.query(
-          'SELECT id, author, content, date, upvotes FROM answers WHERE question_id = $1 ORDER BY upvotes DESC',
-          [question.id]
-        );
-
-        return {
-          ...question,
-          answers: answersResult.rows,
-          answersCount: answersResult.rows.length,
-        };
-      })
-    );
+    const total = await questions.countDocuments();
+    const result = await questions
+      .find({})
+      .sort({ created_at: -1, id: -1 })
+      .skip(offset)
+      .limit(pageSize)
+      .toArray();
 
     res.json({
-      data: questions,
+      data: result.map(formatQuestion),
       total,
-      page: parseInt(page as string),
-      limit: parseInt(limit as string),
-      pages: Math.ceil(total / parseInt(limit as string)),
+      page: pageNumber,
+      limit: pageSize,
+      pages: Math.ceil(total / pageSize),
     });
   } catch (error) {
     console.error('Get questions error:', error);
@@ -60,27 +44,19 @@ export const getQuestions = async (req: AuthRequest, res: Response) => {
 
 export const getQuestionById = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    await connectDatabase();
+    const { questions } = getCollections();
+    const questionId = Number.parseInt(req.params.id, 10);
 
-    const questionResult = await pool.query(
-      'SELECT id, author_id, author, title, content, date, tags FROM questions WHERE id = $1',
-      [id]
-    );
+    const question = await questions.findOne({ id: questionId });
 
-    if (questionResult.rows.length === 0) {
+    if (!question) {
       return res.status(404).json({ message: 'Question not found' });
     }
 
-    const question = questionResult.rows[0];
-
-    const answersResult = await pool.query(
-      'SELECT id, author, content, date, upvotes FROM answers WHERE question_id = $1 ORDER BY upvotes DESC',
-      [id]
-    );
-
     res.json({
       ...question,
-      answers: answersResult.rows,
+      answers: sortAnswers(question),
     });
   } catch (error) {
     console.error('Get question by ID error:', error);
@@ -96,17 +72,32 @@ export const createQuestion = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Title and content are required' });
     }
 
+    await connectDatabase();
+    const { questions } = getCollections();
+
     const author = req.user?.email || 'Anonymous';
     const authorId = req.user?.id || null;
+    const now = new Date().toISOString();
+    const id = await nextSequence('questions');
 
-    const result = await pool.query(
-      'INSERT INTO questions (author_id, author, title, content, tags) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-      [authorId, author, title, content, tags || []]
-    );
+    const question = {
+      id,
+      author_id: authorId,
+      author,
+      title,
+      content,
+      date: now,
+      created_at: now,
+      updated_at: now,
+      tags: Array.isArray(tags) ? tags : [],
+      answers: [],
+    };
+
+    await questions.insertOne(question);
 
     res.status(201).json({
       message: 'Question created successfully',
-      question: result.rows[0],
+      question,
     });
   } catch (error) {
     console.error('Create question error:', error);
@@ -117,29 +108,47 @@ export const createQuestion = async (req: AuthRequest, res: Response) => {
 export const answerQuestion = async (req: AuthRequest, res: Response) => {
   try {
     const { questionId, content } = req.body;
+    const questionIdNumber = Number.parseInt(String(questionId), 10);
 
     if (!questionId || !content) {
       return res.status(400).json({ message: 'Question ID and content are required' });
     }
 
-    // Check if question exists
-    const questionResult = await pool.query('SELECT id FROM questions WHERE id = $1', [questionId]);
+    await connectDatabase();
+    const { questions } = getCollections();
 
-    if (questionResult.rows.length === 0) {
+    const question = await questions.findOne({ id: questionIdNumber });
+
+    if (!question) {
       return res.status(404).json({ message: 'Question not found' });
     }
 
     const author = req.user?.email || 'Anonymous';
     const authorId = req.user?.id || null;
+    const now = new Date().toISOString();
+    const answerId = await nextSequence('answers');
 
-    const result = await pool.query(
-      'INSERT INTO answers (question_id, author_id, author, content) VALUES ($1, $2, $3, $4) RETURNING *',
-      [questionId, authorId, author, content]
+    const answer = {
+      id: answerId,
+      question_id: questionIdNumber,
+      author_id: authorId,
+      author,
+      content,
+      date: now,
+      upvotes: 0,
+    };
+
+    await questions.updateOne(
+      { id: questionIdNumber },
+      {
+        $push: { answers: answer },
+        $set: { updated_at: now },
+      }
     );
 
     res.status(201).json({
       message: 'Answer posted successfully',
-      answer: result.rows[0],
+      answer,
     });
   } catch (error) {
     console.error('Answer question error:', error);
@@ -150,23 +159,36 @@ export const answerQuestion = async (req: AuthRequest, res: Response) => {
 export const upvoteAnswer = async (req: AuthRequest, res: Response) => {
   try {
     const { answerId } = req.body;
+    const answerIdNumber = Number.parseInt(String(answerId), 10);
 
     if (!answerId) {
       return res.status(400).json({ message: 'Answer ID is required' });
     }
 
-    const result = await pool.query(
-      'UPDATE answers SET upvotes = upvotes + 1 WHERE id = $1 RETURNING *',
-      [answerId]
+    await connectDatabase();
+    const { questions } = getCollections();
+
+    const result = await questions.findOneAndUpdate(
+      { 'answers.id': answerIdNumber },
+      {
+        $inc: { 'answers.$.upvotes': 1 },
+        $set: { updated_at: new Date().toISOString() },
+      },
+      {
+        returnDocument: 'after',
+        projection: { answers: { $elemMatch: { id: answerIdNumber } } },
+      }
     );
 
-    if (result.rows.length === 0) {
+    const updatedAnswer = result?.answers?.[0];
+
+    if (!updatedAnswer) {
       return res.status(404).json({ message: 'Answer not found' });
     }
 
     res.json({
       message: 'Answer upvoted successfully',
-      answer: result.rows[0],
+      answer: updatedAnswer,
     });
   } catch (error) {
     console.error('Upvote answer error:', error);
@@ -178,33 +200,30 @@ export const searchQuestions = async (req: AuthRequest, res: Response) => {
   try {
     const { query } = req.query;
 
-    if (!query) {
+    if (!query || typeof query !== 'string') {
       return res.status(400).json({ message: 'Search query is required' });
     }
 
-    const result = await pool.query(
-      `SELECT id, author_id, author, title, content, date, tags FROM questions
-       WHERE title ILIKE $1 OR content ILIKE $1
-       ORDER BY date DESC
-       LIMIT 20`,
-      [`%${query}%`]
-    );
+    await connectDatabase();
+    const { questions } = getCollections();
 
-    const questions = await Promise.all(
-      result.rows.map(async (question: QuestionRow) => {
-        const answersResult = await pool.query(
-          'SELECT COUNT(*) as count FROM answers WHERE question_id = $1',
-          [question.id]
-        );
-
-        return {
-          ...question,
-          answersCount: parseInt(answersResult.rows[0].count),
-        };
+    const result = await questions
+      .find({
+        $or: [
+          { title: { $regex: query, $options: 'i' } },
+          { content: { $regex: query, $options: 'i' } },
+        ],
       })
-    );
+      .sort({ created_at: -1, id: -1 })
+      .limit(20)
+      .toArray();
 
-    res.json(questions);
+    res.json(
+      result.map((question) => ({
+        ...question,
+        answersCount: (question.answers || []).length,
+      }))
+    );
   } catch (error) {
     console.error('Search questions error:', error);
     res.status(500).json({ message: 'Failed to search questions' });

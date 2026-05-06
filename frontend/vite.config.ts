@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 
@@ -18,11 +18,8 @@ function figmaAssetResolver() {
 }
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '')
-  const isGitHubPages = env.VITE_GITHUB_PAGES === 'true'
-
   return {
-    base: isGitHubPages ? '/CollegeHub/' : '/',
+    base: '/',
     plugins: [
       react(),
       tailwindcss(),

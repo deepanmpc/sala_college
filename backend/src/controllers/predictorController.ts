@@ -1,38 +1,42 @@
 import { Response } from 'express';
-import pool from '../db/config.js';
+import { connectDatabase, getCollections, MongoCollege } from '../db/config.js';
 import { AuthRequest } from '../types/index.js';
 
-// Simple rank-based predictor logic
 const predictColleges = (exam: string, rank: number) => {
-  // JEE Main / Advanced prediction
   if (exam.toUpperCase() === 'JEE') {
     if (rank <= 500) {
-      return [1, 2]; // IIT Bombay, IIT Delhi
+      return [1, 2];
     } else if (rank <= 3000) {
-      return [3]; // NIT Trichy
+      return [3];
     } else if (rank <= 6000) {
-      return [4, 6, 7]; // BITS Pilani, VIT, Manipal
+      return [4, 6, 7];
     } else if (rank <= 20000) {
-      return [5, 8, 9]; // Delhi University, BITS Hyderabad, Anna University
-    } else {
-      return [5, 8, 9, 10]; // All colleges
+      return [5, 8, 9];
     }
+
+    return [5, 8, 9, 10];
   }
 
-  // NEET prediction
   if (exam.toUpperCase() === 'NEET') {
     if (rank <= 1000) {
-      return [1, 2]; // IIT Bombay, IIT Delhi
+      return [1, 2];
     } else if (rank <= 5000) {
-      return [3, 4]; // NIT Trichy, BITS Pilani
-    } else {
-      return [5, 6, 7, 8, 9, 10]; // Other colleges
+      return [3, 4];
     }
+
+    return [5, 6, 7, 8, 9, 10];
   }
 
-  // Default for other exams
   return [1, 2, 3, 4, 5];
 };
+
+const formatCollege = (college: MongoCollege, rank: number) => ({
+  ...college,
+  courses: college.courses || [],
+  reviews: college.reviews || [],
+  placements: college.placements || [],
+  match: rank <= college.max_rank && rank >= college.min_rank ? 'Perfect Match' : 'Possible Match',
+});
 
 export const predict = async (req: AuthRequest, res: Response) => {
   try {
@@ -42,39 +46,28 @@ export const predict = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Exam and rank are required' });
     }
 
-    if (isNaN(rank) || rank < 1) {
+    const parsedRank = Number.parseInt(String(rank), 10);
+    if (Number.isNaN(parsedRank) || parsedRank < 1) {
       return res.status(400).json({ message: 'Rank must be a positive number' });
     }
 
-    // Get predicted college IDs
-    const predictedIds = predictColleges(exam, parseInt(rank));
+    const predictedIds = predictColleges(exam, parsedRank);
 
-    // Fetch college details
-    const colleges = await Promise.all(
-      predictedIds.map(async (collegeId) => {
-        const result = await pool.query('SELECT * FROM colleges WHERE id = $1', [collegeId]);
-        if (result.rows.length === 0) return null;
+    await connectDatabase();
+    const { colleges } = getCollections();
 
-        const college = result.rows[0];
-        const coursesResult = await pool.query(
-          'SELECT course_name FROM college_courses WHERE college_id = $1',
-          [collegeId]
-        );
+    const documents = await colleges.find({ id: { $in: predictedIds } }).toArray();
+    const collegeMap = new Map(documents.map((college) => [college.id, college]));
 
-        return {
-          ...college,
-          courses: coursesResult.rows.map((r: any) => r.course_name),
-          match: rank <= college.max_rank && rank >= college.min_rank ? 'Perfect Match' : 'Possible Match',
-        };
-      })
-    );
-
-    const validColleges = colleges.filter(Boolean);
+    const predictedColleges = predictedIds
+      .map((collegeId) => collegeMap.get(collegeId))
+      .filter((college): college is NonNullable<typeof college> => Boolean(college))
+      .map((college) => formatCollege(college, parsedRank));
 
     res.json({
       exam,
-      rank,
-      colleges: validColleges,
+      rank: parsedRank,
+      colleges: predictedColleges,
     });
   } catch (error) {
     console.error('Predict error:', error);
@@ -85,7 +78,6 @@ export const predict = async (req: AuthRequest, res: Response) => {
 export const getAvailableExams = async (req: AuthRequest, res: Response) => {
   try {
     const exams = ['JEE', 'NEET', 'CAT', 'GATE', 'KVPY'];
-
     res.json(exams);
   } catch (error) {
     console.error('Get exams error:', error);

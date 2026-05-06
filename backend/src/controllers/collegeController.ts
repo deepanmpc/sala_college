@@ -1,63 +1,54 @@
 import { Response } from 'express';
-import pool from '../db/config.js';
-import { AuthRequest, College } from '../types/index.js';
-import { collegesData } from '../db/seed.js';
+import { connectDatabase, getCollections, MongoCollege } from '../db/config.js';
+import { AuthRequest } from '../types/index.js';
 
-type SeedCollege = (typeof collegesData)[number];
-
-type FallbackCollege = SeedCollege & { id: number };
-
-const fallbackColleges: FallbackCollege[] = collegesData.map((college, index) => ({
-  id: index + 1,
+const formatCollege = (college: MongoCollege) => ({
   ...college,
-}));
+  courses: college.courses || [],
+  reviews: college.reviews || [],
+  placements: college.placements || [],
+});
 
-const matchesSearch = (college: FallbackCollege, search: string) => {
-  const needle = search.toLowerCase();
-  return (
-    college.name.toLowerCase().includes(needle) ||
-    college.location.toLowerCase().includes(needle) ||
-    college.city.toLowerCase().includes(needle) ||
-    college.state.toLowerCase().includes(needle)
-  );
-};
-
-const filterFallbackColleges = (filters: {
+const buildCollegeQuery = (filters: {
   search?: string;
   state?: string;
   course?: string;
   minFees?: string;
   maxFees?: string;
 }) => {
+  const query: Record<string, unknown> = {};
+
   const search = (filters.search || '').trim();
+  if (search) {
+    query.$or = [
+      { name: { $regex: search, $options: 'i' } },
+      { location: { $regex: search, $options: 'i' } },
+      { city: { $regex: search, $options: 'i' } },
+      { state: { $regex: search, $options: 'i' } },
+    ];
+  }
+
   const state = (filters.state || '').trim();
+  if (state) {
+    query.state = state;
+  }
+
   const course = (filters.course || '').trim();
-  const minFees = filters.minFees ? parseInt(filters.minFees, 10) : undefined;
-  const maxFees = filters.maxFees ? parseInt(filters.maxFees, 10) : undefined;
+  if (course) {
+    query.courses = course;
+  }
 
-  return fallbackColleges.filter((college) => {
-    if (search && !matchesSearch(college, search)) {
-      return false;
-    }
+  const minFees = filters.minFees ? Number.parseInt(filters.minFees, 10) : undefined;
+  if (minFees != null && !Number.isNaN(minFees)) {
+    query.fees = { ...((query.fees as Record<string, number>) || {}), $gte: minFees };
+  }
 
-    if (state && college.state !== state) {
-      return false;
-    }
+  const maxFees = filters.maxFees ? Number.parseInt(filters.maxFees, 10) : undefined;
+  if (maxFees != null && !Number.isNaN(maxFees)) {
+    query.fees = { ...((query.fees as Record<string, number>) || {}), $lte: maxFees };
+  }
 
-    if (course && !college.courses.includes(course)) {
-      return false;
-    }
-
-    if (minFees != null && college.fees < minFees) {
-      return false;
-    }
-
-    if (maxFees != null && college.fees > maxFees) {
-      return false;
-    }
-
-    return true;
-  });
+  return query;
 };
 
 export const getColleges = async (req: AuthRequest, res: Response) => {
@@ -72,75 +63,30 @@ export const getColleges = async (req: AuthRequest, res: Response) => {
   } = req.query;
 
   try {
-    const pageNumber = parseInt(page as string);
-    const pageSize = parseInt(limit as string);
+    await connectDatabase();
+    const { colleges } = getCollections();
+
+    const pageNumber = Number.parseInt(page as string, 10);
+    const pageSize = Number.parseInt(limit as string, 10);
     const offset = (pageNumber - 1) * pageSize;
-    let query = 'FROM colleges c';
-    let countQuery = 'FROM colleges c';
-    const joins = [];
-    const conditions = ['1=1'];
-    const params: any[] = [];
+    const query = buildCollegeQuery({
+      search: search as string,
+      state: state as string,
+      course: course as string,
+      minFees: minFees as string,
+      maxFees: maxFees as string,
+    });
 
-    // Search by name or location
-    if (search) {
-      conditions.push(`(c.name ILIKE $${params.length + 1} OR c.location ILIKE $${params.length + 1})`);
-      params.push(`%${search}%`);
-    }
-
-    // Filter by state
-    if (state) {
-      conditions.push(`c.state = $${params.length + 1}`);
-      params.push(state);
-    }
-
-    // Filter by course
-    if (course) {
-      conditions.push(`EXISTS (
-        SELECT 1 FROM college_courses cc_filter
-        WHERE cc_filter.college_id = c.id AND cc_filter.course_name = $${params.length + 1}
-      )`);
-      params.push(course);
-    }
-
-    // Filter by fees
-    if (minFees) {
-      conditions.push(`c.fees >= $${params.length + 1}`);
-      params.push(parseInt(minFees as string));
-    }
-
-    if (maxFees) {
-      conditions.push(`c.fees <= $${params.length + 1}`);
-      params.push(parseInt(maxFees as string));
-    }
-
-    // Get total count
-    const countResult = await pool.query(
-      `SELECT COUNT(DISTINCT c.id) as count ${countQuery} WHERE ${conditions.join(' AND ')}`,
-      params
-    );
-    const total = parseInt(countResult.rows[0].count, 10);
-
-    // Get paginated results
-    params.push(pageSize, offset);
-    const collegesQuery = `
-      SELECT
-        c.*,
-        COALESCE(
-          array_remove(array_agg(DISTINCT cc.course_name), NULL),
-          '{}'::text[]
-        ) AS courses
-      ${query}
-      LEFT JOIN college_courses cc ON cc.college_id = c.id
-      WHERE ${conditions.join(' AND ')}
-      GROUP BY c.id
-      ORDER BY c.rating DESC
-      LIMIT $${params.length - 1} OFFSET $${params.length}
-    `;
-
-    const result = await pool.query(collegesQuery, params);
+    const total = await colleges.countDocuments(query);
+    const result = await colleges
+      .find(query)
+      .sort({ rating: -1, id: 1 })
+      .skip(offset)
+      .limit(pageSize)
+      .toArray();
 
     res.json({
-      data: result.rows,
+      data: result.map(formatCollege),
       total,
       page: pageNumber,
       limit: pageSize,
@@ -148,87 +94,26 @@ export const getColleges = async (req: AuthRequest, res: Response) => {
     });
   } catch (error) {
     console.error('Get colleges error:', error);
-    const fallback = filterFallbackColleges({
-      search: search as string,
-      state: state as string,
-      course: course as string,
-      minFees: minFees as string,
-      maxFees: maxFees as string,
-    });
-    const fallbackPage = parseInt(page as string);
-    const fallbackLimit = parseInt(limit as string);
-    const start = (fallbackPage - 1) * fallbackLimit;
-
-    res.json({
-      data: fallback.slice(start, start + fallbackLimit),
-      total: fallback.length,
-      page: fallbackPage,
-      limit: fallbackLimit,
-      pages: Math.ceil(fallback.length / fallbackLimit),
-      fallback: true,
-    });
+    res.status(500).json({ message: 'Failed to fetch colleges' });
   }
 };
 
 export const getCollegeById = async (req: AuthRequest, res: Response) => {
   try {
-    const { id } = req.params;
+    await connectDatabase();
+    const { colleges } = getCollections();
+    const collegeId = Number.parseInt(req.params.id, 10);
 
-    const collegeResult = await pool.query(
-      `
-      SELECT
-        c.*,
-        COALESCE(
-          array_remove(array_agg(DISTINCT cc.course_name), NULL),
-          '{}'::text[]
-        ) AS courses
-      FROM colleges c
-      LEFT JOIN college_courses cc ON cc.college_id = c.id
-      WHERE c.id = $1
-      GROUP BY c.id
-      `,
-      [id]
-    );
+    const college = await colleges.findOne({ id: collegeId });
 
-    if (collegeResult.rows.length === 0) {
-      return res.status(404).json({ message: 'College not found' });
-    }
-
-    const college = collegeResult.rows[0];
-
-    // Get reviews
-    const reviewsResult = await pool.query(
-      'SELECT id, author, rating, comment, course, date FROM reviews WHERE college_id = $1 ORDER BY date DESC',
-      [id]
-    );
-
-    // Get placements
-    const placementsResult = await pool.query(
-      'SELECT year, company, package, students_placed FROM placements WHERE college_id = $1 ORDER BY year DESC',
-      [id]
-    );
-
-    const collegeData = {
-      ...college,
-      courses: Array.isArray(college.courses) ? college.courses : [],
-      reviews: reviewsResult.rows,
-      placements: placementsResult.rows,
-    };
-
-    res.json(collegeData);
-  } catch (error) {
-    console.error('Get college by ID error:', error);
-    const college = fallbackColleges.find((entry) => String(entry.id) === String(req.params.id));
     if (!college) {
       return res.status(404).json({ message: 'College not found' });
     }
 
-    res.json({
-      ...college,
-      reviews: [],
-      placements: [],
-      fallback: true,
-    });
+    res.json(formatCollege(college));
+  } catch (error) {
+    console.error('Get college by ID error:', error);
+    res.status(500).json({ message: 'Failed to fetch college' });
   }
 };
 
@@ -240,68 +125,54 @@ export const searchColleges = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Search query is required' });
     }
 
-    const result = await pool.query(
-      `
-      SELECT
-        c.*,
-        COALESCE(
-          array_remove(array_agg(DISTINCT cc.course_name), NULL),
-          '{}'::text[]
-        ) AS courses
-      FROM colleges c
-      LEFT JOIN college_courses cc ON cc.college_id = c.id
-      WHERE c.name ILIKE $1 OR c.location ILIKE $1 OR c.city ILIKE $1 OR c.state ILIKE $1
-      GROUP BY c.id
-      ORDER BY c.rating DESC
-      LIMIT 10
-      `,
-      [`%${query}%`]
-    );
+    await connectDatabase();
+    const { colleges } = getCollections();
 
-    res.json(result.rows);
+    const result = await colleges
+      .find({
+        $or: [
+          { name: { $regex: query, $options: 'i' } },
+          { location: { $regex: query, $options: 'i' } },
+          { city: { $regex: query, $options: 'i' } },
+          { state: { $regex: query, $options: 'i' } },
+        ],
+      })
+      .sort({ rating: -1, id: 1 })
+      .limit(10)
+      .toArray();
+
+    res.json(result.map(formatCollege));
   } catch (error) {
     console.error('Search colleges error:', error);
-    const search = typeof req.query.query === 'string' ? req.query.query : '';
-    const results = fallbackColleges
-      .filter((college) => matchesSearch(college, search))
-      .slice(0, 10);
-
-    res.json(results);
+    res.status(500).json({ message: 'Failed to search colleges' });
   }
 };
 
 export const getFilters = async (req: AuthRequest, res: Response) => {
   try {
-    // Get all unique states
-    const statesResult = await pool.query('SELECT DISTINCT state FROM colleges ORDER BY state');
-    const states = statesResult.rows.map((r: any) => r.state);
+    await connectDatabase();
+    const { colleges } = getCollections();
 
-    // Get all unique courses
-    const coursesResult = await pool.query('SELECT DISTINCT course_name FROM college_courses ORDER BY course_name');
-    const courses = coursesResult.rows.map((r: any) => r.course_name);
+    const [states, courses, feesResult] = await Promise.all([
+      colleges.distinct('state'),
+      colleges.distinct('courses'),
+      colleges
+        .aggregate([{ $group: { _id: null, min: { $min: '$fees' }, max: { $max: '$fees' } } }])
+        .toArray(),
+    ]);
 
-    // Get fee range
-    const feesResult = await pool.query('SELECT MIN(fees) as min, MAX(fees) as max FROM colleges');
-    const fees = {
-      min: feesResult.rows[0].min,
-      max: feesResult.rows[0].max,
-    };
+    const fees = feesResult[0] ? { min: feesResult[0].min, max: feesResult[0].max } : { min: null, max: null };
 
-    res.json({ states, courses, fees });
+    res.json({
+      states: states.filter((state): state is string => typeof state === 'string' && state.length > 0).sort(),
+      courses: courses
+        .flat()
+        .filter((course): course is string => typeof course === 'string' && course.length > 0)
+        .sort(),
+      fees,
+    });
   } catch (error) {
     console.error('Get filters error:', error);
-    const states = Array.from(new Set(fallbackColleges.map((college) => college.state))).sort();
-    const courses = Array.from(
-      new Set(fallbackColleges.flatMap((college) => college.courses))
-    ).sort();
-    const fees = fallbackColleges.reduce(
-      (accumulator, college) => ({
-        min: accumulator.min === null ? college.fees : Math.min(accumulator.min, college.fees),
-        max: accumulator.max === null ? college.fees : Math.max(accumulator.max, college.fees),
-      }),
-      { min: null as number | null, max: null as number | null }
-    );
-
-    res.json({ states, courses, fees });
+    res.status(500).json({ message: 'Failed to fetch filters' });
   }
 };

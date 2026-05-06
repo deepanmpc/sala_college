@@ -4,15 +4,15 @@ This guide provides step-by-step instructions for deploying the College Discover
 
 ## Quick Summary
 
-- **Frontend**: Deploy to Vercel (free, easy, fast)
-- **Backend**: Deploy to Railway or Render (with PostgreSQL)
-- **Database**: Railway PostgreSQL or managed service
+- **Frontend**: Deploy to Vercel
+- **Backend**: Deploy to Render (with PostgreSQL)
+- **Database**: Managed PostgreSQL on Render or another hosted provider
 
 ## Prerequisites
 
 - GitHub account
 - Vercel account (for frontend)
-- Railway or Render account (for backend)
+- Render account (for backend)
 - Domain name (optional)
 
 ---
@@ -178,10 +178,10 @@ npm run db:seed
 3. Add your custom domain
 4. Update DNS records as instructed
 
-### Add Custom Domain to Railway
+### Add Custom Domain to Render
 
-1. Go to Railway Project Settings
-2. Click "Networking" → "Custom Domain"
+1. Go to Render service settings
+2. Click "Custom Domains"
 3. Add your domain
 4. Update DNS records
 

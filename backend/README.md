@@ -1,6 +1,6 @@
 # College Discovery Platform - Backend API
 
-A production-grade REST API for the College Discovery Platform built with Express.js, TypeScript, and PostgreSQL.
+A production-grade REST API for the College Discovery Platform built with Express.js, TypeScript, and MongoDB.
 
 ## Features
 
@@ -17,7 +17,7 @@ A production-grade REST API for the College Discovery Platform built with Expres
 - **Runtime**: Node.js
 - **Language**: TypeScript
 - **Framework**: Express.js
-- **Database**: PostgreSQL
+- **Database**: MongoDB
 - **Authentication**: JWT (jsonwebtoken)
 - **Password Hashing**: bcryptjs
 - **CORS**: Enabled for frontend communication
@@ -25,7 +25,7 @@ A production-grade REST API for the College Discovery Platform built with Expres
 ## Prerequisites
 
 - Node.js >= 16.x
-- PostgreSQL >= 12.x
+- MongoDB >= 6.x or a MongoDB Atlas connection string
 - npm or pnpm
 
 ## Setup Instructions
@@ -46,11 +46,8 @@ PORT=5000
 NODE_ENV=development
 
 # Database Configuration
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=college_discovery_platform
-DB_USER=postgres
-DB_PASSWORD=your_password
+MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_DB=college_discovery_platform
 
 # JWT Configuration
 JWT_SECRET=your_super_secret_jwt_key_here
@@ -67,13 +64,7 @@ For production deploys, set the same variables in your host dashboard and make s
 
 ### 3. Setup Database
 
-Create the PostgreSQL database first in pgAdmin:
-
-```sql
-CREATE DATABASE college_discovery_platform;
-```
-
-Then run migrations:
+Point `MONGODB_URI` at your local MongoDB server or MongoDB Atlas cluster, then run:
 
 ```bash
 npm run db:migrate
@@ -221,35 +212,20 @@ All endpoints return consistent error responses:
 
 ## Deployment
 
-### Deploy to Railway
+### Deploy on Render
 
-1. Create Railway account at https://railway.app
-2. Connect your GitHub repository
-3. Set environment variables in Railway dashboard
-4. Database will be automatically provisioned
-
-### Deploy to Render
-
-1. Create Render account at https://render.com
-2. Connect your GitHub repository
-3. Add PostgreSQL database service
-4. Deploy with auto-deployment enabled
-
-### Deploy with Docker Hub
-
-1. Build the backend image from `backend/Dockerfile`
-2. Push it to your Docker Hub repository
-3. Run it with a database container using `docker compose up`
+1. Create a Render Web Service from this repository
+2. Set the root directory to `backend`
+3. Set `MONGODB_URI` to your MongoDB Atlas connection string
+4. Set the backend environment variables
+5. Run migrations after the service starts
 
 Required variables for container deployment:
 
 - `PORT`
 - `NODE_ENV=production`
-- `DB_HOST`
-- `DB_PORT`
-- `DB_NAME`
-- `DB_USER`
-- `DB_PASSWORD`
+- `MONGODB_URI`
+- `MONGODB_DB`
 - `JWT_SECRET`
 - `JWT_EXPIRE`
 - `CORS_ORIGIN`
@@ -273,11 +249,8 @@ npm start
 |----------|---------|-------------|
 | PORT | 5000 | Server port |
 | NODE_ENV | development | Environment |
-| DB_HOST | localhost | Database host |
-| DB_PORT | 5432 | Database port |
-| DB_NAME | college_discovery_platform | Database name |
-| DB_USER | postgres | Database user |
-| DB_PASSWORD | postgres | Database password |
+| MONGODB_URI | mongodb://127.0.0.1:27017 | MongoDB connection string |
+| MONGODB_DB | college_discovery_platform | MongoDB database name |
 | JWT_SECRET | secret | JWT signing secret |
 | JWT_EXPIRE | 7d | JWT expiration time |
 | CORS_ORIGIN | http://localhost:5173 | CORS allowed origin |
@@ -285,9 +258,9 @@ npm start
 ## Troubleshooting
 
 ### Database Connection Failed
-- Check PostgreSQL is running
-- Verify DB credentials in .env
-- Ensure database exists: `createdb college_discovery_platform`
+- Check MongoDB is running or the Atlas URI is correct
+- Verify `MONGODB_URI` and `MONGODB_DB` in `.env`
+- Ensure the target database is reachable from your deployment environment
 
 ### Port Already in Use
 ```bash

@@ -9,7 +9,7 @@ A production-grade full-stack web application for discovering, comparing, and se
 - Backend: Express.js + Node.js + TypeScript
 - Database: PostgreSQL with 9 tables
 - Auth: JWT-based authentication
-- Deployment: GitHub Pages for frontend and Docker for the full stack
+- Deployment: Vercel for the frontend and Render for the backend
 
 ## Features Implemented
 

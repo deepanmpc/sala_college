@@ -34,7 +34,6 @@ export interface College {
 
 export interface Review {
   id: number;
-  college_id: number;
   author: string;
   rating: number;
   comment: string;
@@ -44,7 +43,6 @@ export interface Review {
 
 export interface Placement {
   id: number;
-  college_id: number;
   year: number;
   company: string;
   package: number;
@@ -54,13 +52,15 @@ export interface Placement {
 export interface User {
   id: number;
   email: string;
+  password?: string;
   first_name?: string;
   last_name?: string;
+  savedCollegeIds?: number[];
 }
 
 export interface Question {
   id: number;
-  author_id: number;
+  author_id: number | null;
   author: string;
   title: string;
   content: string;
@@ -71,9 +71,17 @@ export interface Question {
 
 export interface Answer {
   id: number;
-  question_id: number;
+  question_id?: number;
+  author_id?: number | null;
   author: string;
   content: string;
   date: string;
   upvotes: number;
+}
+
+export interface Comparison {
+  id: number;
+  user_id: number;
+  college_ids: number[];
+  created_at: string;
 }

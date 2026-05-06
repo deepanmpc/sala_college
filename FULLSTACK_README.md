@@ -59,8 +59,8 @@ A production-grade full-stack application for discovering and comparing colleges
 - **bcryptjs** - Password hashing
 
 ### Deployment
-- **Frontend**: GitHub Pages
-- **Backend**: Docker or a Node.js host such as Railway or Render
+- **Frontend**: Vercel
+- **Backend**: Render
 - **Database**: PostgreSQL (managed service)
 
 ## 📋 Project Structure
@@ -251,23 +251,27 @@ POST   /api/predictor/predict           # Predict colleges
 
 ### Deploy Frontend
 
-**Option 1: GitHub Pages**
 1. Push code to GitHub
-2. Enable GitHub Pages in repository settings
-3. Use the `deploy-pages.yml` workflow
-4. Set `VITE_API_BASE_URL` as a repository secret
+2. Create a Vercel project from the repository
+3. Set the root directory to `frontend`
+4. Set the build command to `npm run build`
+5. Set the output directory to `dist`
+6. Add `VITE_API_BASE_URL` with your Render backend URL
 
-**Option 2: Docker**
-1. Build the frontend image with `Dockerfile.frontend`
-2. Push the image to Docker Hub
-3. Run it locally with `docker compose up`
+### Deploy Backend
+
+1. Push code to GitHub
+2. Create a Render Web Service from the repository
+3. Set the root directory to `backend`
+4. Set the build command to `npm install && npm run build`
+5. Set the start command to `npm start`
+6. Add PostgreSQL and the backend environment variables
 
 ## 📝 Environment Variables
 
 ### Frontend (.env)
 ```
 VITE_API_BASE_URL=https://api.example.com/api
-VITE_GITHUB_PAGES=true
 ```
 
 ### Backend (.env)
@@ -285,7 +289,7 @@ CORS_ORIGIN=https://app.example.com
 FRONTEND_URL=https://app.example.com
 ```
 
-For GitHub Actions + Docker Hub, add `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` as repository secrets.
+For Vercel, set `VITE_API_BASE_URL` in the project environment variables.
 
 ## 🧪 Testing API Endpoints
 

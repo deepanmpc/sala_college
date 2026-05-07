@@ -15,12 +15,44 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const localOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://[::1]:5173'];
+const configuredOrigins = (process.env.CORS_ORIGIN ?? '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const allowedOrigins = new Set([...localOrigins, ...configuredOrigins]);
+
+const isAllowedOrigin = (origin?: string) => {
+  if (!origin) {
+    return true;
+  }
+
+  if (allowedOrigins.has(origin)) {
+    return true;
+  }
+
+  return /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin);
+};
+
+const corsOptionsDelegate = (
+  req: Request,
+  callback: (err: Error | null, options?: { origin?: boolean; credentials?: boolean }) => void
+) => {
+  const origin = req.header('Origin');
+
+  if (isAllowedOrigin(origin ?? undefined)) {
+    callback(null, { origin: true, credentials: true });
+    return;
+  }
+
+  callback(new Error(`Origin ${origin} is not allowed by CORS`));
+};
 
 // Middleware
-app.use(cors({
-  origin: ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://[::1]:5173'],
-  credentials: true,
-}));
+app.use(cors(corsOptionsDelegate as any));
+
+app.options('*', cors(corsOptionsDelegate as any));
 
 // Simple request logging for local development
 app.use((req: Request, res: Response, next) => {

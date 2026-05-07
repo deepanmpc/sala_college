@@ -7,6 +7,7 @@ import { Compare } from './pages/Compare';
 import { Predictor } from './pages/Predictor';
 import { QA } from './pages/QA';
 import { Login } from './pages/Login';
+import { Register } from './pages/Register';
 import { Saved } from './pages/Saved';
 
 export const router = createHashRouter([
@@ -21,6 +22,7 @@ export const router = createHashRouter([
       { path: 'predictor', Component: Predictor },
       { path: 'qa', Component: QA },
       { path: 'login', Component: Login },
+      { path: 'register', Component: Register },
       { path: 'saved', Component: Saved },
       {
         path: '*',

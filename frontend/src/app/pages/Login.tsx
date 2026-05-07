@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -180,10 +180,16 @@ export function Login() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.6 }}
           >
-            <p className={`text-sm font-medium mb-2 ${theme === 'dark' ? 'text-cyan-300' : 'text-cyan-700'}`}>🎯 Demo Login</p>
+            <p className={`text-sm font-medium mb-2 ${theme === 'dark' ? 'text-cyan-300' : 'text-cyan-700'}`}>New here?</p>
             <p className={`text-sm ${theme === 'dark' ? 'text-white/70' : 'text-gray-700'}`}>
-              Use any email and password to login. This is a demo authentication system.
+              Create your account first, then sign in with the same email and password.
             </p>
+            <Link
+              to="/register"
+              className={`mt-3 inline-flex text-sm font-medium ${theme === 'dark' ? 'text-cyan-300 hover:text-cyan-200' : 'text-cyan-700 hover:text-cyan-800'}`}
+            >
+              Go to sign up
+            </Link>
           </motion.div>
         </motion.div>
 

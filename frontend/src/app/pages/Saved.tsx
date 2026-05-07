@@ -144,7 +144,7 @@ export function Saved() {
                         transition={{ delay: index * 0.1 }}
                         whileHover={{ scale: 1.02, y: -5 }}
                       >
-                        <motion.img src={college.image} alt={college.name} className="w-full h-48 object-cover" whileHover={{ scale: 1.1 }} />
+                        <motion.img src={college.image} alt={college.name} className="w-full h-48 object-cover" loading="lazy" decoding="async" whileHover={{ scale: 1.1 }} />
                         <div className="p-6">
                           <div className="flex items-start justify-between mb-3">
                             <div className="flex-1">
@@ -229,7 +229,7 @@ export function Saved() {
                         <div className="grid md:grid-cols-3 gap-4 mb-4">
                           {comparison.colleges.map((college) => (
                             <div key={college.id} className={`backdrop-blur-lg rounded-xl p-4 ${theme === 'dark' ? 'bg-white/10 border border-white/20' : 'bg-gray-50 border border-gray-200'}`}>
-                              <img src={college.image} alt={college.name} className="w-full h-24 object-cover rounded-lg mb-3" />
+                              <img src={college.image} alt={college.name} className="w-full h-24 object-cover rounded-lg mb-3" loading="lazy" decoding="async" />
                               <h4 className={`font-medium mb-1 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{college.name}</h4>
                               <p className={`text-sm ${theme === 'dark' ? 'text-white/70' : 'text-gray-800'}`}>{college.location}</p>
                             </div>

@@ -25,6 +25,13 @@ export function Colleges() {
   const [maxFees, setMaxFees] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
+  const [debouncedFilters, setDebouncedFilters] = useState({
+    locationFilter: '',
+    courseFilter: '',
+    minFees: '',
+    maxFees: '',
+    currentPage: 1,
+  });
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -33,6 +40,20 @@ export function Colleges() {
 
     return () => window.clearTimeout(timeoutId);
   }, [searchTerm]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedFilters({
+        locationFilter,
+        courseFilter,
+        minFees,
+        maxFees,
+        currentPage,
+      });
+    }, 200);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [locationFilter, courseFilter, minFees, maxFees, currentPage]);
 
   useEffect(() => {
     const loadFilters = async () => {
@@ -87,7 +108,7 @@ export function Colleges() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearchTerm, locationFilter, courseFilter, minFees, maxFees, currentPage]);
+  }, [debouncedSearchTerm, debouncedFilters]);
 
   const totalPages = Math.max(1, Math.ceil(totalColleges / ITEMS_PER_PAGE));
 
@@ -258,6 +279,8 @@ export function Colleges() {
                           src={college.image}
                           alt={college.name}
                           className="w-full h-48 object-cover"
+                          loading="lazy"
+                          decoding="async"
                           whileHover={{ scale: 1.1 }}
                           transition={{ duration: 0.6 }}
                         />

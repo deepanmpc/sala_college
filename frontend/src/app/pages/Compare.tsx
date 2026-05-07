@@ -141,7 +141,7 @@ export function Compare() {
                         <X className="w-5 h-5 text-red-400" />
                       </motion.button>
                     </div>
-                    <motion.img src={college.image} alt={college.name} className="w-full h-32 object-cover rounded-lg" whileHover={{ scale: 1.05 }} />
+                    <motion.img src={college.image} alt={college.name} className="w-full h-32 object-cover rounded-lg" loading="lazy" decoding="async" whileHover={{ scale: 1.05 }} />
                   </motion.div>
                 ) : selectedCollegeId ? (
                   <div className={`w-full h-48 rounded-2xl border-2 border-dashed flex items-center justify-center ${theme === 'dark' ? 'border-white/30 text-white/60' : 'border-gray-300 text-gray-500'}`}>
@@ -200,7 +200,7 @@ export function Compare() {
                           transition={{ delay: index * 0.05 }}
                           whileHover={{ scale: 1.02, x: 5 }}
                         >
-                          <img src={college.image} alt={college.name} className="w-16 h-16 object-cover rounded-lg" />
+                          <img src={college.image} alt={college.name} className="w-16 h-16 object-cover rounded-lg" loading="lazy" decoding="async" />
                           <div className="flex-1">
                             <h3 className="font-medium text-white">{college.name}</h3>
                             <p className="text-sm text-white/70">{college.location}</p>

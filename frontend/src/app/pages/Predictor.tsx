@@ -76,7 +76,7 @@ export function Predictor() {
                   <select
                     value={selectedExam}
                     onChange={(event) => setSelectedExam(event.target.value)}
-                    className={`w-full px-4 py-2 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent ${theme === 'dark' ? 'bg-white/10 border border-white/20 text-white' : 'bg-white border border-gray-300 text-gray-900'}`}
+                    className={`w-full px-4 py-2 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent ${theme === 'dark' ? 'bg-white/10 border border-white/20 text-white dark:text-white [&>option]:text-black' : 'bg-white border border-gray-300 text-gray-900'}`}
                   >
                     {EXAMS.map((exam) => (
                       <option key={exam.id} value={exam.id}>

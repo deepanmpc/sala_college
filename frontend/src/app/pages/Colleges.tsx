@@ -155,7 +155,7 @@ export function Colleges() {
                   setLocationFilter(event.target.value);
                   setCurrentPage(1);
                 }}
-                className={`w-full px-4 py-2 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent ${theme === 'dark' ? 'bg-white/10 border-white/20 text-white' : 'bg-white border-gray-300 text-gray-900'}`}
+                className={`w-full px-4 py-2 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent ${theme === 'dark' ? 'bg-white/10 border-white/20 text-white dark:text-white [&>option]:text-black' : 'bg-white border-gray-300 text-gray-900'}`}
               >
                 <option value="">All States</option>
                 {states.map((state) => (
@@ -174,7 +174,7 @@ export function Colleges() {
                   setCourseFilter(event.target.value);
                   setCurrentPage(1);
                 }}
-                className={`w-full px-4 py-2 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent ${theme === 'dark' ? 'bg-white/10 border-white/20 text-white' : 'bg-white border-gray-300 text-gray-900'}`}
+                className={`w-full px-4 py-2 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent ${theme === 'dark' ? 'bg-white/10 border-white/20 text-white dark:text-white [&>option]:text-black' : 'bg-white border-gray-300 text-gray-900'}`}
               >
                 <option value="">All Courses</option>
                 {courses.map((course) => (

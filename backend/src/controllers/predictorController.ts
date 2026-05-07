@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { getCollegeCatalog, type CollegeRecord } from '../services/collegeCatalog.js';
+import { getCutoffForCollege } from '../data/collegeCutoffs.js';
 import { AuthRequest } from '../types/index.js';
 
 type PredictionCollege = CollegeRecord & {
@@ -17,27 +18,39 @@ const normalizeExam = (exam: string) => exam.trim().toLowerCase();
 
 const isIitCollege = (college: CollegeRecord) => /\biit\b|indian institute of technology/i.test(college.name);
 
-const scoreIitCollege = (college: CollegeRecord, rank: number): PredictionCollege | null => {
-  // IIT-specific scoring logic: accept JEE Advanced ranks up to 30000
+const scoreIitCollege = (college: CollegeRecord, rank: number, exam: string): PredictionCollege | null => {
+  // IIT requires JEE Advanced rank
+  if (!exam.toLowerCase().includes('advanced')) {
+    return null;
+  }
+
+  // Accept JEE Advanced ranks up to 30000
   if (rank > 30000) {
     return null;
   }
 
-  const openingRank = Math.max(1, Math.min(college.minRank, college.maxRank));
-  const closingRank = Math.max(openingRank, college.maxRank);
+  // Try to get historical cutoff data
+  const cutoff = getCutoffForCollege(college.name, exam);
+  
+  const openingRank = cutoff ? cutoff.openingRank : Math.max(1, Math.min(college.minRank, college.maxRank));
+  const closingRank = cutoff ? cutoff.closingRank : Math.max(openingRank, college.maxRank);
+
+  // Cutoff-based logic: ±500 buffer
+  const safeThreshold = closingRank - 500;
+  const moderateUpper = closingRank + 500;
 
   let match: PredictionCollege['match'] = 'Tough';
-  let probability = 66;
+  let probability = 60;
 
-  if (rank <= 200) {
+  if (rank <= safeThreshold) {
     match = 'Safe';
-    probability = 96;
-  } else if (rank <= 3000) {
+    probability = 90;
+  } else if (rank <= moderateUpper) {
     match = 'Moderate';
-    probability = 82;
+    probability = 72;
   } else {
     match = 'Tough';
-    probability = 66;
+    probability = 40;
   }
 
   return {
@@ -68,39 +81,41 @@ const isEligibleForExam = (exam: string, college: CollegeRecord) => {
   return true;
 };
 
-const scoreCollege = (college: CollegeRecord, rank: number): PredictionCollege | null => {
+const scoreCollege = (college: CollegeRecord, rank: number, exam: string): PredictionCollege | null => {
   if (isIitCollege(college)) {
-    return scoreIitCollege(college, rank);
+    return scoreIitCollege(college, rank, exam);
   }
 
-  const openingRank = Math.max(1, Math.min(college.minRank, college.maxRank));
-  const closingRank = Math.max(openingRank, college.maxRank);
-  const buffer = Math.max(250, Math.round(closingRank * 0.2));
+  // Try to get historical cutoff data
+  const cutoff = getCutoffForCollege(college.name, exam);
 
-  if (rank > closingRank + buffer) {
+  const openingRank = cutoff ? cutoff.openingRank : Math.max(1, Math.min(college.minRank, college.maxRank));
+  const closingRank = cutoff ? cutoff.closingRank : Math.max(openingRank, college.maxRank);
+
+  // Cutoff-based logic: ±500 buffer
+  const safeThreshold = closingRank - 500;
+  const moderateUpper = closingRank + 500;
+
+  // Filter out colleges that are too far beyond closing rank
+  if (rank > moderateUpper + 500) {
     return null;
   }
-
-  const withinRange = rank <= closingRank;
-  const safeBoundary = Math.max(openingRank, Math.round(closingRank * 0.8));
-  const moderateBoundary = Math.max(openingRank, Math.round(closingRank * 0.95));
 
   let match: PredictionCollege['match'] = 'Tough';
   let probability = 35;
 
-  if (rank <= safeBoundary) {
+  if (rank <= safeThreshold) {
     match = 'Safe';
     probability = 85;
-  } else if (rank <= moderateBoundary) {
+  } else if (rank <= closingRank) {
     match = 'Moderate';
     probability = 65;
-  } else if (withinRange) {
+  } else if (rank <= moderateUpper) {
     match = 'Tough';
     probability = 45;
-  }
-
-  if (!withinRange) {
-    probability = Math.max(20, 55 - Math.round(((rank - closingRank) / Math.max(closingRank, 1)) * 100));
+  } else {
+    // Beyond moderate upper - still show but with low probability
+    probability = Math.max(15, 45 - Math.round(((rank - moderateUpper) / 500) * 30));
   }
 
   return {
@@ -128,7 +143,7 @@ export const predict = async (req: AuthRequest, res: Response) => {
     const catalog = await getCollegeCatalog();
     const predictedColleges = catalog.colleges
       .filter((college) => isEligibleForExam(exam, college))
-      .map((college) => scoreCollege(college, parsedRank))
+      .map((college) => scoreCollege(college, parsedRank, exam))
       .filter((college): college is PredictionCollege => Boolean(college))
       .sort((left, right) => {
         if (left.match !== right.match) {

@@ -65,6 +65,13 @@ export interface College {
   placements: Placement[];
 }
 
+export interface PredictionCollege extends College {
+  match: 'Safe' | 'Moderate' | 'Tough';
+  probability: number;
+  openingRank: number;
+  closingRank: number;
+}
+
 export interface Answer {
   id: string;
   author: string;
@@ -355,13 +362,24 @@ export const qaAPI = {
 export const predictorAPI = {
   getExams: () => makeRequest('/predictor/exams'),
 
-  predict: (exam: string, rank: number) =>
+  predict: (payload: {
+    exam: string;
+    rank: number;
+  }) =>
     makeRequest('/predictor/predict', {
       method: 'POST',
-      body: { exam, rank },
+      body: payload,
     }).then((response) => ({
       ...response,
-      colleges: Array.isArray(response.colleges) ? response.colleges.map(normalizeCollege) : [],
+      colleges: Array.isArray(response.colleges)
+        ? response.colleges.map((college: any) => ({
+            ...normalizeCollege(college),
+            match: college.match ?? 'Tough',
+            probability: toNumber(college.probability),
+            openingRank: toNumber(college.openingRank ?? college.minRank),
+            closingRank: toNumber(college.closingRank ?? college.maxRank),
+          }))
+        : [],
     })),
 };
 

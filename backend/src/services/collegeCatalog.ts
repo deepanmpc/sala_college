@@ -50,14 +50,14 @@ type CollegeCatalog = {
   loadedAt: number;
 };
 
-const RAW_BASE_URL = 'https://raw.githubusercontent.com/Clueless-Community/collegeAPI/main/data';
+const COLLEGE_API_BASE_URL = process.env.COLLEGE_API_BASE_URL || 'https://collegeapi.onrender.com/api';
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 const sources: ExternalCollegeSource[] = [
   {
     key: 'general',
     label: 'General',
-    fileName: 'college_participated.json',
+    fileName: 'colleges',
     feeRange: [30000, 180000],
     averagePackageRange: [250000, 800000],
     highestPackageRange: [600000, 2200000],
@@ -69,7 +69,7 @@ const sources: ExternalCollegeSource[] = [
   {
     key: 'engineering',
     label: 'Engineering',
-    fileName: 'engineering_participated.json',
+    fileName: 'engineering_colleges',
     feeRange: [70000, 300000],
     averagePackageRange: [400000, 1500000],
     highestPackageRange: [1000000, 4000000],
@@ -81,7 +81,7 @@ const sources: ExternalCollegeSource[] = [
   {
     key: 'medical',
     label: 'Medical',
-    fileName: 'medical_participated.json',
+    fileName: 'medical_colleges',
     feeRange: [150000, 800000],
     averagePackageRange: [500000, 1800000],
     highestPackageRange: [1200000, 4500000],
@@ -93,7 +93,7 @@ const sources: ExternalCollegeSource[] = [
   {
     key: 'management',
     label: 'Management',
-    fileName: 'management_participated.json',
+    fileName: 'management_colleges',
     feeRange: [100000, 500000],
     averagePackageRange: [500000, 1800000],
     highestPackageRange: [1200000, 3500000],
@@ -105,7 +105,7 @@ const sources: ExternalCollegeSource[] = [
   {
     key: 'architecture',
     label: 'Architecture',
-    fileName: 'architecture_participated.json',
+    fileName: 'architecture_colleges',
     feeRange: [80000, 350000],
     averagePackageRange: [400000, 1400000],
     highestPackageRange: [1000000, 3000000],
@@ -117,7 +117,7 @@ const sources: ExternalCollegeSource[] = [
   {
     key: 'law',
     label: 'Law',
-    fileName: 'law_participated.json',
+    fileName: 'law_colleges',
     feeRange: [30000, 200000],
     averagePackageRange: [300000, 1000000],
     highestPackageRange: [700000, 2500000],
@@ -129,7 +129,7 @@ const sources: ExternalCollegeSource[] = [
   {
     key: 'dental',
     label: 'Dental',
-    fileName: 'dental_participated.json',
+    fileName: 'dental_colleges',
     feeRange: [150000, 700000],
     averagePackageRange: [450000, 1400000],
     highestPackageRange: [1000000, 3000000],
@@ -141,7 +141,7 @@ const sources: ExternalCollegeSource[] = [
   {
     key: 'pharmacy',
     label: 'Pharmacy',
-    fileName: 'pharmacy_participated.json',
+    fileName: 'pharmacy_colleges',
     feeRange: [80000, 250000],
     averagePackageRange: [350000, 1200000],
     highestPackageRange: [800000, 2500000],
@@ -153,7 +153,7 @@ const sources: ExternalCollegeSource[] = [
   {
     key: 'research',
     label: 'Research',
-    fileName: 'research_ranking.json',
+    fileName: 'research_colleges',
     feeRange: [20000, 120000],
     averagePackageRange: [300000, 1000000],
     highestPackageRange: [700000, 2200000],
@@ -165,7 +165,7 @@ const sources: ExternalCollegeSource[] = [
   {
     key: 'university',
     label: 'University',
-    fileName: 'university_ranking.json',
+    fileName: 'universities',
     feeRange: [50000, 250000],
     averagePackageRange: [400000, 1400000],
     highestPackageRange: [1000000, 3200000],
@@ -274,14 +274,29 @@ const buildCollegeRecord = (
 };
 
 const fetchSource = async (source: ExternalCollegeSource) => {
-  const response = await fetch(`${RAW_BASE_URL}/${source.fileName}`);
+  const url = `${COLLEGE_API_BASE_URL}/${source.fileName}?page=1&limit=1000`;
+  const response = await fetch(url);
 
   if (!response.ok) {
-    throw new Error(`Failed to fetch ${source.fileName} (${response.status})`);
+    throw new Error(`Failed to fetch ${source.fileName} from collegeAPI (${response.status})`);
   }
 
   const payload = await response.json();
-  return Array.isArray(payload) ? (payload as ExternalCollegeRecord[]) : [];
+  
+  // collegeAPI returns data in different formats depending on endpoint
+  // Some return array directly, some wrap in an object
+  if (Array.isArray(payload)) {
+    return payload as ExternalCollegeRecord[];
+  }
+  
+  if (payload && typeof payload === 'object') {
+    // Handle wrapped responses like { data: [...] } or { colleges: [...] }
+    if (Array.isArray(payload.data)) return payload.data as ExternalCollegeRecord[];
+    if (Array.isArray(payload.colleges)) return payload.colleges as ExternalCollegeRecord[];
+    if (Array.isArray(payload.result)) return payload.result as ExternalCollegeRecord[];
+  }
+  
+  return [];
 };
 
 const loadCollegeCatalog = async (): Promise<CollegeCatalog> => {

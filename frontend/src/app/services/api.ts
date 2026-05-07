@@ -1,4 +1,4 @@
-/// <reference types="vite/client" />
+const IS_GITHUB_PAGES = import.meta.env.VITE_GITHUB_PAGES === 'true';
 
 const API_BASE_URL = (() => {
   const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
@@ -11,17 +11,12 @@ const API_BASE_URL = (() => {
     return 'http://localhost:5000/api';
   }
 
-  throw new Error('VITE_API_BASE_URL is not configured. Set it to your deployed backend URL.');
-})();
+  if (IS_GITHUB_PAGES) {
+    return '';
+  }
 
-// Log the resolved API base URL for debugging in dev
-// (This will show in the browser console when the app loads.)
-try {
-  // eslint-disable-next-line no-console
-  console.info('Resolved API_BASE_URL:', API_BASE_URL);
-} catch (e) {
-  /* ignore */
-}
+  return `${window.location.origin}/api`;
+})();
 
 interface RequestOptions {
   method?: string;
@@ -189,7 +184,7 @@ const readJsonResponse = async (response: Response) => {
   if (!contentType.includes('application/json')) {
     throw new Error(
       `Expected JSON from ${response.url || 'the API'}, but received ${contentType || 'an unknown content type'}. ` +
-        'Set VITE_API_BASE_URL to your deployed backend URL.'
+        'Set VITE_API_BASE_URL to your deployed backend URL when using GitHub Pages.'
     );
   }
 
@@ -200,7 +195,7 @@ const makeRequest = async (endpoint: string, options: RequestOptions = {}) => {
   const { method = 'GET', headers = {}, body } = options;
 
   if (!API_BASE_URL) {
-    throw new Error('VITE_API_BASE_URL is not configured. Set it to your deployed backend URL.');
+    throw new Error('VITE_API_BASE_URL is not configured. Set it to your deployed backend URL for GitHub Pages.');
   }
 
   const token = localStorage.getItem('token');

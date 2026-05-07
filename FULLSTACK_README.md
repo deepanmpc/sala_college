@@ -271,7 +271,7 @@ POST   /api/predictor/predict           # Predict colleges
 
 ### Frontend (.env)
 ```
-VITE_API_BASE_URL=https://api.example.com/api
+VITE_API_BASE_URL=https://collegehub-6ed8.onrender.com/api
 ```
 
 ### Backend (.env)

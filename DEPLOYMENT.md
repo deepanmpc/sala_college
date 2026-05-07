@@ -42,7 +42,7 @@ git push -u origin main
    - **Output Directory**: `dist`
 5. Add Environment Variable:
    - Key: `VITE_API_BASE_URL`
-   - Value: `https://api.example.com/api` (your backend URL)
+   - Value: `https://collegehub-6ed8.onrender.com/api`
 6. Click "Deploy"
 
 ### Step 3: Update Frontend .env
@@ -50,7 +50,7 @@ git push -u origin main
 After backend is deployed, update:
 
 ```
-VITE_API_BASE_URL=https://your-backend-url/api
+VITE_API_BASE_URL=https://collegehub-6ed8.onrender.com/api
 ```
 
 Push changes:

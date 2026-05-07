@@ -40,6 +40,10 @@ app.use('/api/qa', qaRouter);
 app.use('/api/predictor', predictorRouter);
 
 // Health check
+app.get(['/api', '/api/'], (req: Request, res: Response) => {
+  res.json({ status: 'OK', message: 'College Discovery Platform API is running' });
+});
+
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'OK', message: 'College Discovery Platform API is running' });
 });

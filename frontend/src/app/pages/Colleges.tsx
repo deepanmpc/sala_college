@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { motion } from 'motion/react';
 import { collegeAPI, type College } from '../services/api';
+import { getCollegeImageUrl } from '../services/imageHelper';
 
 const ITEMS_PER_PAGE = 6;
 
@@ -274,17 +275,17 @@ export function Colleges() {
                     className="group"
                   >
                     <div className={`h-full backdrop-blur-lg rounded-2xl border overflow-hidden transition-all duration-300 ${theme === 'dark' ? 'bg-white/10 border-white/20 hover:border-cyan-500/50 shadow-xl hover:shadow-2xl hover:shadow-cyan-500/20' : 'bg-white border-gray-200 hover:border-cyan-400 shadow-lg hover:shadow-xl'}`}>
-                      <div className="relative overflow-hidden">
-                        <motion.img
-                          src={college.image}
-                          alt={college.name}
-                          className="w-full h-48 object-cover"
-                          loading="lazy"
-                          decoding="async"
-                          whileHover={{ scale: 1.1 }}
-                          transition={{ duration: 0.6 }}
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                      <div className="relative overflow-hidden bg-white rounded-t-lg">
+                        <div className="w-full h-48 flex items-center justify-center p-4 bg-white">
+                          <img
+                            src={getCollegeImageUrl(college.name)}
+                            alt={college.name}
+                            className="max-w-full max-h-full object-contain"
+                            style={{ objectFit: 'contain' }}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </div>
                       </div>
 
                       <div className="p-6">

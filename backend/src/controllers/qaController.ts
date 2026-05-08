@@ -1,36 +1,60 @@
 import { Response } from 'express';
-import { connectDatabase, getCollections, nextSequence, MongoQuestion } from '../db/config.js';
 import { AuthRequest } from '../types/index.js';
 
-const sortAnswers = (question: MongoQuestion) => [...(question.answers || [])].sort((left, right) => right.upvotes - left.upvotes);
+interface Answer {
+  id: number;
+  questionId: number;
+  authorId: number | null;
+  author: string;
+  content: string;
+  date: string;
+  upvotes: number;
+}
 
-const formatQuestion = (question: MongoQuestion) => ({
-  ...question,
-  answers: sortAnswers(question),
-  answersCount: (question.answers || []).length,
-});
+interface Question {
+  id: number;
+  authorId: number | null;
+  author: string;
+  title: string;
+  content: string;
+  date: string;
+  createdAt: string;
+  updatedAt: string;
+  tags: string[];
+  answers: Answer[];
+}
+
+const questions: Question[] = [];
+let questionIdCounter = 1;
+let answerIdCounter = 1;
+
+const sortAnswers = (answers: Answer[]) => [...answers].sort((a, b) => b.upvotes - a.upvotes);
 
 export const getQuestions = async (req: AuthRequest, res: Response) => {
   try {
     const { page = '1', limit = '10' } = req.query;
 
-    await connectDatabase();
-    const { questions } = getCollections();
-
     const pageNumber = Number.parseInt(page as string, 10);
     const pageSize = Number.parseInt(limit as string, 10);
     const offset = (pageNumber - 1) * pageSize;
 
-    const total = await questions.countDocuments();
-    const result = await questions
-      .find({})
-      .sort({ created_at: -1, id: -1 })
-      .skip(offset)
-      .limit(pageSize)
-      .toArray();
+    const total = questions.length;
+    const result = questions
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(offset, offset + pageSize)
+      .map(q => ({
+        id: q.id,
+        author: q.author,
+        title: q.title,
+        content: q.content,
+        date: q.date,
+        tags: q.tags,
+        answers: sortAnswers(q.answers),
+        answersCount: q.answers.length,
+      }));
 
     res.json({
-      data: result.map(formatQuestion),
+      data: result,
       total,
       page: pageNumber,
       limit: pageSize,
@@ -44,19 +68,22 @@ export const getQuestions = async (req: AuthRequest, res: Response) => {
 
 export const getQuestionById = async (req: AuthRequest, res: Response) => {
   try {
-    await connectDatabase();
-    const { questions } = getCollections();
     const questionId = Number.parseInt(req.params.id, 10);
-
-    const question = await questions.findOne({ id: questionId });
+    const question = questions.find(q => q.id === questionId);
 
     if (!question) {
       return res.status(404).json({ message: 'Question not found' });
     }
 
     res.json({
-      ...question,
-      answers: sortAnswers(question),
+      id: question.id,
+      author: question.author,
+      title: question.title,
+      content: question.content,
+      date: question.date,
+      tags: question.tags,
+      answers: sortAnswers(question.answers),
+      answersCount: question.answers.length,
     });
   } catch (error) {
     console.error('Get question by ID error:', error);
@@ -72,32 +99,34 @@ export const createQuestion = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Title and content are required' });
     }
 
-    await connectDatabase();
-    const { questions } = getCollections();
-
-    const author = req.user?.email || 'Anonymous';
-    const authorId = req.user?.id || null;
     const now = new Date().toISOString();
-    const id = await nextSequence('questions');
-
-    const question = {
-      id,
-      author_id: authorId,
-      author,
+    const question: Question = {
+      id: questionIdCounter++,
+      authorId: req.user?.id || null,
+      author: req.user?.email || 'Anonymous',
       title,
       content,
       date: now,
-      created_at: now,
-      updated_at: now,
+      createdAt: now,
+      updatedAt: now,
       tags: Array.isArray(tags) ? tags : [],
       answers: [],
     };
 
-    await questions.insertOne(question);
+    questions.push(question);
 
     res.status(201).json({
       message: 'Question created successfully',
-      question,
+      question: {
+        id: question.id,
+        author: question.author,
+        title: question.title,
+        content: question.content,
+        date: question.date,
+        tags: question.tags,
+        answers: [],
+        answersCount: 0,
+      },
     });
   } catch (error) {
     console.error('Create question error:', error);
@@ -114,37 +143,25 @@ export const answerQuestion = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Question ID and content are required' });
     }
 
-    await connectDatabase();
-    const { questions } = getCollections();
-
-    const question = await questions.findOne({ id: questionIdNumber });
+    const question = questions.find(q => q.id === questionIdNumber);
 
     if (!question) {
       return res.status(404).json({ message: 'Question not found' });
     }
 
-    const author = req.user?.email || 'Anonymous';
-    const authorId = req.user?.id || null;
     const now = new Date().toISOString();
-    const answerId = await nextSequence('answers');
-
-    const answer = {
-      id: answerId,
-      question_id: questionIdNumber,
-      author_id: authorId,
-      author,
+    const answer: Answer = {
+      id: answerIdCounter++,
+      questionId: questionIdNumber,
+      authorId: req.user?.id || null,
+      author: req.user?.email || 'Anonymous',
       content,
       date: now,
       upvotes: 0,
     };
 
-    await questions.updateOne(
-      { id: questionIdNumber },
-      {
-        $push: { answers: answer },
-        $set: { updated_at: now },
-      }
-    );
+    question.answers.push(answer);
+    question.updatedAt = now;
 
     res.status(201).json({
       message: 'Answer posted successfully',
@@ -165,22 +182,16 @@ export const upvoteAnswer = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Answer ID is required' });
     }
 
-    await connectDatabase();
-    const { questions } = getCollections();
+    let updatedAnswer: Answer | null = null;
 
-    const result = await questions.findOneAndUpdate(
-      { 'answers.id': answerIdNumber },
-      {
-        $inc: { 'answers.$.upvotes': 1 },
-        $set: { updated_at: new Date().toISOString() },
-      },
-      {
-        returnDocument: 'after',
-        projection: { answers: { $elemMatch: { id: answerIdNumber } } },
+    for (const question of questions) {
+      const answer = question.answers.find(a => a.id === answerIdNumber);
+      if (answer) {
+        answer.upvotes++;
+        updatedAnswer = answer;
+        break;
       }
-    );
-
-    const updatedAnswer = result?.answers?.[0];
+    }
 
     if (!updatedAnswer) {
       return res.status(404).json({ message: 'Answer not found' });
@@ -204,26 +215,26 @@ export const searchQuestions = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Search query is required' });
     }
 
-    await connectDatabase();
-    const { questions } = getCollections();
+    const queryLower = query.toLowerCase();
+    const result = questions
+      .filter(q => 
+        q.title.toLowerCase().includes(queryLower) || 
+        q.content.toLowerCase().includes(queryLower)
+      )
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 20)
+      .map(q => ({
+        id: q.id,
+        author: q.author,
+        title: q.title,
+        content: q.content,
+        date: q.date,
+        tags: q.tags,
+        answers: sortAnswers(q.answers),
+        answersCount: q.answers.length,
+      }));
 
-    const result = await questions
-      .find({
-        $or: [
-          { title: { $regex: query, $options: 'i' } },
-          { content: { $regex: query, $options: 'i' } },
-        ],
-      })
-      .sort({ created_at: -1, id: -1 })
-      .limit(20)
-      .toArray();
-
-    res.json(
-      result.map((question) => ({
-        ...question,
-        answersCount: (question.answers || []).length,
-      }))
-    );
+    res.json(result);
   } catch (error) {
     console.error('Search questions error:', error);
     res.status(500).json({ message: 'Failed to search questions' });

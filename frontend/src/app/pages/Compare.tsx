@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { motion, AnimatePresence } from 'motion/react';
 import { collegeAPI, type College } from '../services/api';
+import { getCollegeImageUrl } from '../services/imageHelper';
 
 export function Compare() {
   const [searchParams] = useSearchParams();
@@ -141,7 +142,16 @@ export function Compare() {
                         <X className="w-5 h-5 text-red-400" />
                       </motion.button>
                     </div>
-                    <motion.img src={college.image} alt={college.name} className="w-full h-32 object-cover rounded-lg" loading="lazy" decoding="async" whileHover={{ scale: 1.05 }} />
+                    <div className="w-full h-32 flex items-center justify-center bg-white rounded-lg p-2">
+                        <img 
+                          src={getCollegeImageUrl(college.name)} 
+                          alt={college.name} 
+                          className="max-w-full max-h-full object-contain"
+                          style={{ objectFit: 'contain' }}
+                          loading="lazy" 
+                          decoding="async" 
+                        />
+                      </div>
                   </motion.div>
                 ) : selectedCollegeId ? (
                   <div className={`w-full h-48 rounded-2xl border-2 border-dashed flex items-center justify-center ${theme === 'dark' ? 'border-white/30 text-white/60' : 'border-gray-300 text-gray-500'}`}>

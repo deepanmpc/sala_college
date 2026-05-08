@@ -1,8 +1,20 @@
 import { Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt, { type SignOptions } from 'jsonwebtoken';
-import { connectDatabase, getCollections, nextSequence } from '../db/config.js';
 import { AuthRequest } from '../types/index.js';
+
+interface InMemoryUser {
+  id: number;
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  savedColleges: string[];
+  createdAt: string;
+}
+
+const inMemoryUsers: Map<string, InMemoryUser> = new Map();
+let userIdCounter = 1;
 
 const getJwtExpiresIn = (): SignOptions['expiresIn'] =>
   (process.env.JWT_EXPIRE || '7d') as SignOptions['expiresIn'];
@@ -15,33 +27,28 @@ export const register = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Email and password are required' });
     }
 
-    await connectDatabase();
-    const { users } = getCollections();
-
-    const existingUser = await users.findOne({ email });
-    if (existingUser) {
+    if (inMemoryUsers.has(email)) {
       return res.status(400).json({ message: 'User already exists' });
     }
 
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
-    const now = new Date().toISOString();
-    const id = await nextSequence('users');
-
-    await users.insertOne({
-      id,
+    
+    const user: InMemoryUser = {
+      id: userIdCounter++,
       email,
       password: hashedPassword,
-      first_name: firstName || '',
-      last_name: lastName || '',
-      savedCollegeIds: [],
-      created_at: now,
-      updated_at: now,
-    });
+      firstName: firstName || '',
+      lastName: lastName || '',
+      savedColleges: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    inMemoryUsers.set(email, user);
 
     const token = jwt.sign(
-      { id, email },
-      process.env.JWT_SECRET || 'secret',
+      { id: user.id, email: user.email },
+      process.env.JWT_SECRET || 'collegehub-secret-key-2024',
       { expiresIn: getJwtExpiresIn() }
     );
 
@@ -49,8 +56,10 @@ export const register = async (req: AuthRequest, res: Response) => {
       message: 'User registered successfully',
       token,
       user: {
-        id,
-        email,
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
       },
     });
   } catch (error) {
@@ -67,10 +76,7 @@ export const login = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Email and password are required' });
     }
 
-    await connectDatabase();
-    const { users } = getCollections();
-
-    const user = await users.findOne({ email });
+    const user = inMemoryUsers.get(email);
 
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
@@ -84,7 +90,7 @@ export const login = async (req: AuthRequest, res: Response) => {
 
     const token = jwt.sign(
       { id: user.id, email: user.email },
-      process.env.JWT_SECRET || 'secret',
+      process.env.JWT_SECRET || 'collegehub-secret-key-2024',
       { expiresIn: getJwtExpiresIn() }
     );
 
@@ -94,8 +100,8 @@ export const login = async (req: AuthRequest, res: Response) => {
       user: {
         id: user.id,
         email: user.email,
-        firstName: user.first_name,
-        lastName: user.last_name,
+        firstName: user.firstName,
+        lastName: user.lastName,
       },
     });
   } catch (error) {
@@ -110,10 +116,7 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    await connectDatabase();
-    const { users } = getCollections();
-
-    const user = await users.findOne({ id: req.user.id });
+    const user = Array.from(inMemoryUsers.values()).find(u => u.id === req.user!.id);
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
@@ -122,8 +125,8 @@ export const getProfile = async (req: AuthRequest, res: Response) => {
     res.json({
       id: user.id,
       email: user.email,
-      firstName: user.first_name,
-      lastName: user.last_name,
+      firstName: user.firstName,
+      lastName: user.lastName,
     });
   } catch (error) {
     console.error('Get profile error:', error);
@@ -138,27 +141,19 @@ export const saveCollege = async (req: AuthRequest, res: Response) => {
     }
 
     const { collegeId } = req.body;
-    const collegeIdNumber = Number(collegeId);
 
     if (!collegeId) {
       return res.status(400).json({ message: 'College ID is required' });
     }
 
-    await connectDatabase();
-    const { colleges, users } = getCollections();
+    const user = Array.from(inMemoryUsers.values()).find(u => u.id === req.user!.id);
 
-    const college = await colleges.findOne({ id: collegeIdNumber });
-    if (!college) {
-      return res.status(404).json({ message: 'College not found' });
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
     }
 
-    const result = await users.updateOne(
-      { id: req.user.id },
-      { $addToSet: { savedCollegeIds: collegeIdNumber } }
-    );
-
-    if (result.matchedCount === 0) {
-      return res.status(404).json({ message: 'User not found' });
+    if (!user.savedColleges.includes(String(collegeId))) {
+      user.savedColleges.push(String(collegeId));
     }
 
     res.json({ message: 'College saved successfully' });
@@ -175,23 +170,18 @@ export const unsaveCollege = async (req: AuthRequest, res: Response) => {
     }
 
     const { collegeId } = req.body;
-    const collegeIdNumber = Number(collegeId);
 
     if (!collegeId) {
       return res.status(400).json({ message: 'College ID is required' });
     }
 
-    await connectDatabase();
-    const { users } = getCollections();
+    const user = Array.from(inMemoryUsers.values()).find(u => u.id === req.user!.id);
 
-    const result = await users.updateOne(
-      { id: req.user.id },
-      { $pull: { savedCollegeIds: collegeIdNumber } }
-    );
-
-    if (result.matchedCount === 0) {
+    if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
+
+    user.savedColleges = user.savedColleges.filter(id => id !== String(collegeId));
 
     res.json({ message: 'College unsaved successfully' });
   } catch (error) {
@@ -206,31 +196,17 @@ export const getSavedColleges = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    await connectDatabase();
-    const { users, colleges } = getCollections();
-
-    const user = await users.findOne({ id: req.user.id });
+    const user = Array.from(inMemoryUsers.values()).find(u => u.id === req.user!.id);
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    const savedIds = user.savedCollegeIds || [];
-
-    if (savedIds.length === 0) {
-      return res.json([]);
-    }
-
-    const savedColleges = await colleges.find({ id: { $in: savedIds } }).toArray();
-    const collegeMap = new Map(savedColleges.map((college) => [college.id, college]));
-
-    const orderedColleges = savedIds
-      .map((id) => collegeMap.get(id))
-      .filter((college): college is NonNullable<typeof college> => Boolean(college));
-
-    res.json(orderedColleges);
+    res.json(user.savedColleges.map(id => ({ id })));
   } catch (error) {
     console.error('Get saved colleges error:', error);
     res.status(500).json({ message: 'Failed to fetch saved colleges' });
   }
 };
+
+export const getAllUsers = () => Array.from(inMemoryUsers.values());

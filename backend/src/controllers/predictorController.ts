@@ -1,41 +1,30 @@
 import { Response } from 'express';
-import { getCollegeCatalog, type CollegeRecord } from '../services/collegeCatalog.js';
-import { getCutoffForCollege } from '../data/collegeCutoffs.js';
 import { AuthRequest } from '../types/index.js';
+import { loadAllColleges, type CollegeData } from '../services/localCollegeData.js';
 
-type PredictionCollege = CollegeRecord & {
+type PredictionCollege = CollegeData & {
   match: 'Safe' | 'Moderate' | 'Tough';
   probability: number;
   closingRank: number;
   openingRank: number;
 };
 
-const isEngineeringExam = (exam: string) => /jee/i.test(exam);
-
-const isMedicalExam = (exam: string) => /neet/i.test(exam);
-
 const normalizeExam = (exam: string) => exam.trim().toLowerCase();
 
-const isIitCollege = (college: CollegeRecord) => /\biit\b|indian institute of technology/i.test(college.name);
+const isIitCollege = (college: CollegeData) => /\biit\b|indian institute of technology/i.test(college.name);
 
-const scoreIitCollege = (college: CollegeRecord, rank: number, exam: string): PredictionCollege | null => {
-  // IIT requires JEE Advanced rank
+const scoreIitCollege = (college: CollegeData, rank: number, exam: string): PredictionCollege | null => {
   if (!exam.toLowerCase().includes('advanced')) {
     return null;
   }
 
-  // Accept JEE Advanced ranks up to 30000
   if (rank > 30000) {
     return null;
   }
 
-  // Try to get historical cutoff data
-  const cutoff = getCutoffForCollege(college.name, exam);
-  
-  const openingRank = cutoff ? cutoff.openingRank : Math.max(1, Math.min(college.minRank, college.maxRank));
-  const closingRank = cutoff ? cutoff.closingRank : Math.max(openingRank, college.maxRank);
+  const openingRank = Math.max(1, Math.min(college.minRank, college.maxRank));
+  const closingRank = Math.max(openingRank, college.maxRank);
 
-  // Cutoff-based logic: ±500 buffer
   const safeThreshold = closingRank - 500;
   const moderateUpper = closingRank + 500;
 
@@ -62,41 +51,36 @@ const scoreIitCollege = (college: CollegeRecord, rank: number, exam: string): Pr
   };
 };
 
-const isEligibleForExam = (exam: string, college: CollegeRecord) => {
+const isEligibleForExam = (exam: string, college: CollegeData) => {
   const normalizedType = college.type.toLowerCase();
   const normalizedExam = normalizeExam(exam);
 
-  if (normalizedExam === 'jee') {
+  if (normalizedExam === 'jee' || normalizedExam === 'jee-main') {
     return !isIitCollege(college) && (normalizedType.includes('engineering') || normalizedType.includes('architecture') || normalizedType.includes('university'));
   }
 
-  if (normalizedExam === 'jee-advanced') {
+  if (normalizedExam.includes('advanced')) {
     return normalizedType.includes('engineering') || normalizedType.includes('architecture') || normalizedType.includes('university') || isIitCollege(college);
   }
 
-  if (isMedicalExam(exam)) {
+  if (/neet|medical/i.test(exam)) {
     return normalizedType.includes('medical') || normalizedType.includes('dental') || normalizedType.includes('pharmacy') || normalizedType.includes('university');
   }
 
   return true;
 };
 
-const scoreCollege = (college: CollegeRecord, rank: number, exam: string): PredictionCollege | null => {
+const scoreCollege = (college: CollegeData, rank: number, exam: string): PredictionCollege | null => {
   if (isIitCollege(college)) {
     return scoreIitCollege(college, rank, exam);
   }
 
-  // Try to get historical cutoff data
-  const cutoff = getCutoffForCollege(college.name, exam);
+  const openingRank = Math.max(1, Math.min(college.minRank, college.maxRank));
+  const closingRank = Math.max(openingRank, college.maxRank);
 
-  const openingRank = cutoff ? cutoff.openingRank : Math.max(1, Math.min(college.minRank, college.maxRank));
-  const closingRank = cutoff ? cutoff.closingRank : Math.max(openingRank, college.maxRank);
-
-  // Cutoff-based logic: ±500 buffer
   const safeThreshold = closingRank - 500;
   const moderateUpper = closingRank + 500;
 
-  // Filter out colleges that are too far beyond closing rank
   if (rank > moderateUpper + 500) {
     return null;
   }
@@ -114,7 +98,6 @@ const scoreCollege = (college: CollegeRecord, rank: number, exam: string): Predi
     match = 'Tough';
     probability = 45;
   } else {
-    // Beyond moderate upper - still show but with low probability
     probability = Math.max(15, 45 - Math.round(((rank - moderateUpper) / 500) * 30));
   }
 
@@ -140,8 +123,9 @@ export const predict = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Rank must be a positive number' });
     }
 
-    const catalog = await getCollegeCatalog();
-    const predictedColleges = catalog.colleges
+    const allColleges = loadAllColleges();
+    
+    const predictedColleges = allColleges
       .filter((college) => isEligibleForExam(exam, college))
       .map((college) => scoreCollege(college, parsedRank, exam))
       .filter((college): college is PredictionCollege => Boolean(college))
@@ -155,7 +139,11 @@ export const predict = async (req: AuthRequest, res: Response) => {
       })
       .slice(0, 25);
 
-    const specialMessage = normalizeExam(exam) === 'jee' ? 'IIT admission requires a JEE Advanced rank.' : undefined;
+    let specialMessage: string | undefined;
+    const normalizedExam = normalizeExam(exam);
+    if (normalizedExam === 'jee') {
+      specialMessage = 'IIT admission requires a JEE Advanced rank.';
+    }
 
     res.json({
       mode: 'indian',
@@ -172,7 +160,7 @@ export const predict = async (req: AuthRequest, res: Response) => {
 
 export const getAvailableExams = async (req: AuthRequest, res: Response) => {
   try {
-    const exams = ['JEE', 'NEET', 'CAT', 'GATE', 'KVPY'];
+    const exams = ['JEE', 'JEE Advanced', 'NEET', 'CAT', 'GATE'];
     res.json(exams);
   } catch (error) {
     console.error('Get exams error:', error);

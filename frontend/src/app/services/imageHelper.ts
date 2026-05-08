@@ -1,42 +1,120 @@
-// Smart image selection based on college name/type
-export const getCollegeImageUrl = (collegeName: string): string => {
+export type CollegeCategory = 
+  | 'architecture'
+  | 'engineering'
+  | 'medical'
+  | 'management'
+  | 'law'
+  | 'arts'
+  | 'agriculture'
+  | 'pharmacy'
+  | 'university'
+  | 'default';
+
+export const COLLEGE_IMAGES = {
+  architecture: '/src/images/Architecture.png',
+  engineering: '/src/images/Engineering.png',
+  medical: '/src/images/Medical.png',
+  university: '/src/images/University.png',
+  arts: '/src/images/arts&science.png',
+  default: '/src/images/Degree.png',
+} as const;
+
+export const getCollegeCategory = (collegeName: string): CollegeCategory => {
   const nameLower = collegeName.toLowerCase();
 
-  // Architecture colleges
-  if (nameLower.includes('architecture') || nameLower.includes('design') || nameLower.includes('iit')) {
-    return '/src/images/Architecture.png';
+  if (nameLower.includes('architecture')) {
+    return 'architecture';
   }
 
-  // Arts & Science colleges
-  if (nameLower.includes('arts') && nameLower.includes('science') || nameLower.includes('liberal arts')) {
-    return '/src/images/arts&science.png';
-  }
-
-  // Degree programs
-  if (nameLower.includes('degree') || nameLower.includes('institute')) {
-    return '/src/images/Degree.png';
-  }
-
-  // Engineering/Technology colleges
   if (
     nameLower.includes('engineering') ||
     nameLower.includes('technology') ||
-    nameLower.includes('nit') ||
-    nameLower.includes('iit')
+    nameLower.includes('tech') ||
+    nameLower.includes('nit ') ||
+    nameLower.includes(' iit') ||
+    nameLower.includes('institute of technology') ||
+    nameLower.includes('polytechnic')
   ) {
-    return '/src/images/Engineering.png';
+    return 'engineering';
   }
 
-  // Medical colleges
-  if (nameLower.includes('medical') || nameLower.includes('dental') || nameLower.includes('aiims')) {
-    return '/src/images/Medical.png';
+  if (
+    nameLower.includes('medical') ||
+    nameLower.includes('health') ||
+    nameLower.includes('hospital') ||
+    nameLower.includes('aiims') ||
+    nameLower.includes('dental')
+  ) {
+    return 'medical';
   }
 
-  // Universities
-  if (nameLower.includes('university') || nameLower.includes('college of')) {
-    return '/src/images/University.png';
+  if (
+    nameLower.includes('management') ||
+    nameLower.includes('business') ||
+    nameLower.includes('mba') ||
+    nameLower.includes('commerce')
+  ) {
+    return 'management';
   }
 
-  // Default to university
-  return '/src/images/University.png';
+  if (nameLower.includes('law') || nameLower.includes('legal')) {
+    return 'law';
+  }
+
+  if (
+    (nameLower.includes('arts') && nameLower.includes('science')) ||
+    nameLower.includes('liberal arts') ||
+    nameLower.includes('science') ||
+    nameLower.includes('b.sc') ||
+    nameLower.includes('b.a')
+  ) {
+    return 'arts';
+  }
+
+  if (
+    nameLower.includes('agriculture') ||
+    nameLower.includes('agri') ||
+    nameLower.includes('farming')
+  ) {
+    return 'agriculture';
+  }
+
+  if (
+    nameLower.includes('pharmacy') ||
+    nameLower.includes('pharma')
+  ) {
+    return 'pharmacy';
+  }
+
+  if (
+    nameLower.includes('university') ||
+    nameLower.includes('college of') ||
+    nameLower.includes('deemed university')
+  ) {
+    return 'university';
+  }
+
+  return 'default';
+};
+
+export const getCollegeImageUrl = (collegeName: string): string => {
+  const category = getCollegeCategory(collegeName);
+  return COLLEGE_IMAGES[category];
+};
+
+export const getCollegeImageAlt = (collegeName: string): string => {
+  const category = getCollegeCategory(collegeName);
+  const categoryLabels: Record<CollegeCategory, string> = {
+    architecture: 'Architecture College',
+    engineering: 'Engineering College',
+    medical: 'Medical College',
+    management: 'Management College',
+    law: 'Law College',
+    arts: 'Arts & Science College',
+    agriculture: 'Agriculture College',
+    pharmacy: 'Pharmacy College',
+    university: 'University',
+    default: 'College',
+  };
+  return categoryLabels[category];
 };

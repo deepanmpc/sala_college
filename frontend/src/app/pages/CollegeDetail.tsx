@@ -105,12 +105,14 @@ export function CollegeDetail() {
 
           <div className="grid md:grid-cols-3 gap-6">
             <motion.div className="md:col-span-2" initial={{ opacity: 0, x: -50 }} animate={{ opacity: 1, x: 0 }}>
-              <motion.img
-                src={college.image}
-                alt={college.name}
-                className="w-full h-64 object-cover rounded-lg mb-4"
-                whileHover={{ scale: 1.02 }}
-              />
+              <div className="w-full h-64 flex items-center justify-center p-4 bg-white rounded-lg mb-4">
+                <img
+                  src={getCollegeImageUrl(college.name)}
+                  alt={college.name}
+                  className="max-w-full max-h-full object-contain"
+                  style={{ objectFit: 'contain' }}
+                />
+              </div>
               <div className="flex items-start justify-between">
                 <div>
                   <h1 className={`text-3xl font-bold mb-2 bg-gradient-to-r bg-clip-text text-transparent ${theme === 'dark' ? 'from-cyan-300 to-purple-300' : 'from-cyan-600 to-purple-600'}`}>

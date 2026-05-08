@@ -238,13 +238,14 @@ export function Predictor() {
                         whileHover={{ scale: 1.02, x: 10 }}
                       >
                         <div className="flex items-start space-x-4">
-                          <motion.div className="flex-shrink-0" whileHover={{ rotate: 360 }} transition={{ duration: 0.6 }}>
+                          <div className="flex-shrink-0 w-16 h-16 flex items-center justify-center bg-white rounded-xl shadow-lg border-2 border-cyan-500/30 p-1">
                             <img
                               src={getCollegeImageUrl(college.name)}
                               alt={college.name}
-                              className="w-16 h-16 rounded-xl object-cover shadow-lg border-2 border-cyan-500/30"
+                              className="w-full h-full object-contain"
+                              style={{ objectFit: 'contain' }}
                             />
-                          </motion.div>
+                          </div>
 
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between mb-3">

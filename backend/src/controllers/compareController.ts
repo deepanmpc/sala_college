@@ -1,21 +1,16 @@
 import { Response } from 'express';
-import { connectDatabase, getCollections, nextSequence, MongoCollege } from '../db/config.js';
 import { AuthRequest } from '../types/index.js';
+import { getCollegeById } from '../services/localCollegeData.js';
 
-const formatCollege = (college: MongoCollege) => ({
-  ...college,
-  courses: college.courses || [],
-  reviews: college.reviews || [],
-  placements: college.placements || [],
-});
+interface SavedComparison {
+  id: number;
+  userId: number;
+  collegeIds: string[];
+  createdAt: string;
+}
 
-const loadCollegesByIds = async (collegeIds: number[]) => {
-  const { colleges } = getCollections();
-  const documents = await colleges.find({ id: { $in: collegeIds } }).toArray();
-  const collegeMap = new Map(documents.map((college) => [college.id, formatCollege(college)]));
-
-  return collegeIds.map((collegeId) => collegeMap.get(collegeId)).filter(Boolean);
-};
+const savedComparisons: SavedComparison[] = [];
+let comparisonIdCounter = 1;
 
 export const saveComparison = async (req: AuthRequest, res: Response) => {
   try {
@@ -29,29 +24,23 @@ export const saveComparison = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'Please select 2-3 colleges' });
     }
 
-    const parsedCollegeIds = collegeIds.map((collegeId) => Number.parseInt(String(collegeId), 10));
-
-    await connectDatabase();
-    const { colleges, comparisons } = getCollections();
-
-    const existingColleges = await colleges.find({ id: { $in: parsedCollegeIds } }).toArray();
-    if (existingColleges.length !== parsedCollegeIds.length) {
-      const existingIds = new Set(existingColleges.map((college) => college.id));
-      const missingCollegeId = parsedCollegeIds.find((collegeId) => !existingIds.has(collegeId));
-      return res.status(404).json({ message: `College ${missingCollegeId ?? ''} not found` });
+    for (const collegeId of collegeIds) {
+      const college = getCollegeById(String(collegeId));
+      if (!college) {
+        return res.status(404).json({ message: `College ${collegeId} not found` });
+      }
     }
 
-    const id = await nextSequence('comparisons');
-    const createdAt = new Date().toISOString();
+    const comparison: SavedComparison = {
+      id: comparisonIdCounter++,
+      userId: req.user.id,
+      collegeIds: collegeIds.map(String),
+      createdAt: new Date().toISOString(),
+    };
 
-    await comparisons.insertOne({
-      id,
-      user_id: req.user.id,
-      college_ids: parsedCollegeIds,
-      created_at: createdAt,
-    });
+    savedComparisons.push(comparison);
 
-    res.json({ message: 'Comparison saved successfully' });
+    res.json({ message: 'Comparison saved successfully', id: comparison.id });
   } catch (error) {
     console.error('Save comparison error:', error);
     res.status(500).json({ message: 'Failed to save comparison' });
@@ -64,23 +53,15 @@ export const getComparisons = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    await connectDatabase();
-    const { comparisons } = getCollections();
+    const userComparisons = savedComparisons
+      .filter(c => c.userId === req.user!.id)
+      .map(c => ({
+        id: c.id,
+        colleges: c.collegeIds.map(id => getCollegeById(id)).filter(Boolean),
+        createdAt: c.createdAt,
+      }));
 
-    const result = await comparisons
-      .find({ user_id: req.user.id })
-      .sort({ created_at: -1 })
-      .toArray();
-
-    const savedComparisons = await Promise.all(
-      result.map(async (row) => ({
-        id: row.id,
-        colleges: await loadCollegesByIds(row.college_ids),
-        createdAt: row.created_at,
-      }))
-    );
-
-    res.json(savedComparisons);
+    res.json(userComparisons);
   } catch (error) {
     console.error('Get comparisons error:', error);
     res.status(500).json({ message: 'Failed to fetch comparisons' });
@@ -96,14 +77,15 @@ export const deleteComparison = async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const comparisonId = Number.parseInt(id, 10);
 
-    await connectDatabase();
-    const { comparisons } = getCollections();
+    const index = savedComparisons.findIndex(
+      c => c.id === comparisonId && c.userId === req.user!.id
+    );
 
-    const result = await comparisons.deleteOne({ id: comparisonId, user_id: req.user.id });
-
-    if (result.deletedCount === 0) {
+    if (index === -1) {
       return res.status(404).json({ message: 'Comparison not found' });
     }
+
+    savedComparisons.splice(index, 1);
 
     res.json({ message: 'Comparison deleted successfully' });
   } catch (error) {
@@ -120,13 +102,11 @@ export const compareColleges = async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: 'College IDs are required' });
     }
 
-    const collegeIds = (ids as string)
-      .split(',')
-      .map((id) => Number.parseInt(id, 10))
-      .filter((id) => !Number.isNaN(id));
+    const collegeIds = (ids as string).split(',').map(String);
 
-    await connectDatabase();
-    const colleges = await loadCollegesByIds(collegeIds);
+    const colleges = collegeIds
+      .map(id => getCollegeById(id))
+      .filter(Boolean);
 
     if (colleges.length === 0) {
       return res.status(404).json({ message: 'No valid colleges found' });

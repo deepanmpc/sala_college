@@ -8,7 +8,7 @@ const API_BASE_URL = (() => {
   }
 
   if (import.meta.env.DEV) {
-    return 'http://localhost:5000/api';
+    return 'http://localhost:5001/api';
   }
 
   if (IS_GITHUB_PAGES) {
